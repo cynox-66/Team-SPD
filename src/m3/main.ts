@@ -80,6 +80,27 @@ const controlBar = el('section', {
   className: 'control-bar',
   attrs: { 'aria-label': 'Change selector' },
 });
+const controlDisclosure = el(
+  'details',
+  { className: 'collapsible-panel control-disclosure' },
+  [
+    el('summary', { className: 'collapsible-summary' }, [
+      el('span', {}, ['Change selector']),
+      el('span', { className: 'control-disclosure-hint' }, ['pick a practice or custom change']),
+    ]),
+    controlBar,
+  ]
+);
+/* Open on wide screens, collapsed on narrow ones so the graph starts higher. The user can toggle either way. */
+if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+  const narrow = window.matchMedia('(max-width: 820px)');
+  (controlDisclosure as HTMLDetailsElement).open = !narrow.matches;
+  narrow.addEventListener?.('change', (ev) => {
+    (controlDisclosure as HTMLDetailsElement).open = !ev.matches;
+  });
+} else {
+  (controlDisclosure as HTMLDetailsElement).open = true;
+}
 const errorSlot = el('div', { attrs: { 'aria-live': 'assertive' } });
 const overviewStrip = el('section', {
   className: 'overview-strip',
@@ -294,7 +315,7 @@ const servicePanelWrapper = el(
       'aria-labelledby': 'tab-service-map',
     },
   },
-  [controlBar, errorSlot, overviewStrip, mainWorkbench, secondarySection, extraToolsSection]
+  [controlDisclosure, errorSlot, overviewStrip, mainWorkbench, secondarySection, extraToolsSection]
 );
 
 const footer = el('footer', { className: 'app-footer' });

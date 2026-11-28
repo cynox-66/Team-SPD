@@ -97,7 +97,7 @@ export class CodebaseModeView {
   private includeImports = true;
   private includeTypeOnly = true;
   private nodeCap = 150;
-  private coverageExpanded = true;
+  private coverageExpanded = false;
   private serverNotices: string[] = [];
   private serverIncomplete = false;
   private readonly scanPanel: CodeScanPanel;
@@ -237,7 +237,7 @@ export class CodebaseModeView {
       },
       [
         this.disclaimerSlot,
-        this.scanPanel.rootEl,
+        this.buildScanDisclosure(),
         this.alertsSlot,
         this.coverageSlot,
         this.emptySlot,
@@ -306,7 +306,7 @@ export class CodebaseModeView {
     this.includeImports = true;
     this.includeTypeOnly = true;
     this.nodeCap = 150;
-    this.coverageExpanded = true;
+    this.coverageExpanded = false;
     this.scanPanel.setSessionContext({
       scannedAt: session.graph.scanned_at,
       isServerSession: session.source.origin === 'server',
@@ -456,6 +456,11 @@ export class CodebaseModeView {
           el('span', { className: 'meta-pill tabular' }, [
             `${graph.stats.files} files · ${graph.stats.edges} edges · ${graph.stats.unresolved} unresolved · ${cyc.runtime.length} runtime cycle(s)`,
           ]),
+          graph.warnings.length > 0
+            ? el('span', { className: 'meta-pill code-cov-warn-pill' }, [
+                `${graph.warnings.length} warning(s), open for details`,
+              ])
+            : null,
         ]),
         el('div', { className: 'collapsible-body code-coverage-body' }, [
           el('div', { className: 'code-coverage-grid' }, [
@@ -1150,6 +1155,8 @@ export class CodebaseModeView {
       ],
     });
 
+    this.fitReadable(36);
+
     this.cy.on('tap', 'node', (evt) => {
       const id = evt.target.id();
       if (id && id !== this.selectedFileId) {
@@ -1444,6 +1451,27 @@ export class CodebaseModeView {
   /* Viewport only: fit the graph, but never shrink below a readable zoom.
      Tall import graphs on large repos otherwise fit to a few pixels wide.
      Below the floor we centre on the selected file and let the user pan. */
+  /* The scan/load controls stay one tap away; on narrow screens they start collapsed so the graph is higher. */
+  private buildScanDisclosure(): HTMLElement {
+    const d = el('details', { className: 'collapsible-panel scan-disclosure' }, [
+      el('summary', { className: 'collapsible-summary' }, [
+        el('span', {}, ['Scan or load a codebase']),
+        el('span', { className: 'control-disclosure-hint' }, ['GitHub URL, local folder or codegraph file']),
+      ]),
+      this.scanPanel.rootEl,
+    ]) as HTMLDetailsElement;
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const narrow = window.matchMedia('(max-width: 820px)');
+      d.open = !narrow.matches;
+      narrow.addEventListener?.('change', (ev) => {
+        d.open = !ev.matches;
+      });
+    } else {
+      d.open = true;
+    }
+    return d;
+  }
+
   private fitReadable(padding: number): void {
     const cy = this.cy;
     if (!cy) return;
