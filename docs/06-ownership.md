@@ -1,6 +1,6 @@
 # Ownership
 
-Initial assignment from Dev on 28 Nov. Dev may reassign; update this file when that happens.
+Proposed role split for Dev's review (28 Nov). Dev may change it; update this file when that happens.
 
 | Person | GitHub | Role | Files |
 | --- | --- | --- | --- |
