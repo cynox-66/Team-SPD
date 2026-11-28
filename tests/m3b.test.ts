@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { analyzeImpact } from '../src/m2/index.js';
 import { formatBrief } from '../src/m3b/brief.js';
 import type { EngineResult, Snapshot } from '../src/types.js';
 
@@ -25,6 +26,22 @@ describe('M3b brief generator (T14, T11)', () => {
 
     const actual = formatBrief(result, snapshot);
     assert.equal(actual, expected);
+  });
+
+  it('produces identical CH009 brief end-to-end from live M2 analyzeImpact', () => {
+    const snapshot = loadFixtureJson<Snapshot>('snapshot.json');
+    const expected = fs.readFileSync(
+      path.join(repoRoot, 'fixtures/ch009.brief.txt'),
+      'utf8'
+    );
+    const liveResult = analyzeImpact(snapshot, {
+      change_id: 'CH009',
+      component_id: 'S006',
+      change_type: 'Event incompatible',
+      urgency: 'Emergency',
+    });
+
+    assert.equal(formatBrief(liveResult, snapshot), expected);
   });
 
   it('prints "no consumers found under the current rules" when affected is empty (T6)', () => {
