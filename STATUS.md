@@ -7,7 +7,7 @@ Dev agreed the PS-04 product (`docs/01-product.md`) and the team setup. What is 
 - Do read the docs, set up your tools, and prepare the way your task file says.
 - Do not create application code, packages or dependencies in this repo.
 - Do not edit someone else's area.
-- Roles in `docs/06-ownership.md` are Dev's initial proposal. Tell Dev if you want to change yours.
+- Roles in `docs/06-ownership.md` are a proposed split for Dev's review, not yet his decision. Tell Dev if you want to change yours.
 
 Updated by: Dev only.
 
