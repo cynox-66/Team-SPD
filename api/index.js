@@ -28,12 +28,16 @@ if (env.DATABASE_URL && env.FAULTLINE_IP_SALT) {
   };
 }
 
+// Share kill switch. FAULTLINE_SHARE: unset or "on" = save and view; "readonly" = existing links
+// still open but no new share is saved; "off" = no share routes at all (capabilities.share false).
+const shareMode = (env.FAULTLINE_SHARE ?? 'on').toLowerCase();
 let shares;
-if (env.DATABASE_URL && env.FAULTLINE_IP_SALT) {
+if (env.DATABASE_URL && env.FAULTLINE_IP_SALT && shareMode !== 'off') {
   let sqlPromise;
   const sqlFn = () => (sqlPromise ??= import('../dist/src/server/neonClient.js').then((m) => m.createNeonSql(env.DATABASE_URL)));
   shares = {
     async create(input) {
+      if (shareMode === 'readonly') return null;
       const store = await import('../dist/src/server/store.js');
       const r = await store.createShare(await sqlFn(), {
         repo: input.repo,
