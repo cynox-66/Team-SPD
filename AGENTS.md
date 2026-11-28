@@ -12,7 +12,7 @@ Do not guess. Use, in this order:
 | --- | --- | --- |
 | Dev Jaiswal | cynox-66 | `agents/dev.md` |
 | Aadi Shah | AAdIprog | `agents/aadi.md` |
-| Sakshi Raghuvanshi | sakshitech04 | `agents/sakshi.md` |
+| Sakshi Raghuwanshi | sakshitech04 | `agents/sakshi.md` |
 | Gauransh Grover | GauranshGrover | `agents/gauransh.md` |
 | Satvik Gupta | satvikgupta1902 | `agents/satvik.md` |
 
