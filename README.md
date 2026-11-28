@@ -9,15 +9,15 @@ It has two maps, and they are kept separate:
 | Map | Question it answers | Built from |
 | --- | --- | --- |
 | Service map | "If I change this service, which other services could be affected?" | The supplied PS-04 dependency table (60 services) |
-| Codebase map | "If I change this file, which files import it?" | Static JS/TS imports in a folder or public GitHub repo |
+| Codebase map | "If I change this file, which files import it?" | Static import analysis of JS/TS: it reads the import lines and never runs your code |
 
-Service map results use three official labels: **High** (reached through a hard dependency), **Degraded** (reached through a soft dependency) and **Uncertain** (the evidence is incomplete, so check it first). They are simulated exposure under the stated rules, not probabilities and not outage predictions.
+Service map results use three official labels. Each service is labelled by the best path to it, and a path is only as strong as its weakest link (rule R5): **High** means every link on that path is hard with confirmed or observed evidence, **Degraded** means the weakest link is soft with confirmed or observed evidence, and **Uncertain** means a link or its evidence is unknown or only inferred, so check it first. The labels are simulated exposure under the stated rules, not probabilities and not outage predictions. Two rule readings are still open questions for the organizers (see Honest limits below).
 
 ## Quick start
 
 Try it without installing anything: <https://faultline-team-spd.vercel.app/app/>
 
-Add it to your AI coding tool. You need Node.js 20.19+ or 22.12+ and nothing else: the plugin ships prebuilt, so there is no `npm ci` and no build.
+Add it to your AI coding tool. You need Node.js 20.19 or later 20.x, or 22.12 or later (the range in `package.json`), and nothing else: the plugin ships prebuilt, so there is no `npm ci` and no build. The bundle was run on Node 20.19.0 and 22.23.5 only.
 
 **Claude Code (no clone needed):** run `/plugin marketplace add cynox-66/Team-SPD`, then `/plugin install faultline@team-spd`.
 
@@ -38,7 +38,7 @@ The plugin includes a short skill that tells the agent when to call each tool an
 
 ### Scanning your own folders
 
-The plugin starts with no folder allowed, so only the service map tools work. To let the codebase tools read one folder, add a second server entry that sets `FAULTLINE_ALLOWED_ROOTS` (replace the two paths):
+The plugin starts with no folder allowed. The service map tools work, but `scan_codebase` refuses, and `code_reach` and `code_overview` need the graph id that `scan_codebase` returns, so the codebase tools cannot be used until a folder is allowed. To let the codebase tools read one folder, add a second server entry that sets `FAULTLINE_ALLOWED_ROOTS` (replace the two paths):
 
 ```sh
 # Claude Code
@@ -53,7 +53,7 @@ Checked: each command writes the entry (Claude Code and Antigravity CLI with `mc
 
 ### What you get back
 
-Ask your agent: "Analyse change CH009 and tell me what to test next." The brief lists affected services by label and path, a VERIFY FIRST list of uncertain links, a **TEST NEXT** list (for example, "replay old and new message versions and check the consumer still accepts or safely rejects them"), and a closing line that this is simulated exposure, not an outage prediction. TEST NEXT lines come from the contract types in the data. They are suggestions to check, and passing one does not show a change is safe.
+Ask your agent: "Analyse change CH009 and tell me what to test next." The brief includes the affected services by label and path, a VERIFY FIRST list of uncertain links, a **TEST NEXT** list (for example, "replay old and new message versions and check the consumer still accepts or safely rejects them"), and a closing line that this is simulated exposure, not an outage prediction. TEST NEXT lines come from the contract types in the data. They are suggestions to check, and passing one does not show a change is safe.
 
 ## Technical details
 
