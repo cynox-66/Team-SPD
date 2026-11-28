@@ -1,6 +1,6 @@
 # Sakshi Raghuvanshi (sakshitech04): Independent checker: hand-computed answers, test cases, research notes
 
-Initial assignment from Dev. Dev may change it; the change is made in `docs/06-ownership.md`.
+Proposed assignment for Dev's review. Dev may change it; the change is made in `docs/06-ownership.md`.
 
 ## You own
 - Hand-computed expected results for 5 practice changes (our independent test, see `docs/08`)
