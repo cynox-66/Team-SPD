@@ -18,6 +18,7 @@ This file was selected because the user told you (or their GitHub handle showed)
 5 changes hand-checked and compared; every difference explained or sent to Dev.
 
 ## Hard rules
+- Derive expected results from the original workbook and Rules sheet first, record your assumptions, and only afterwards compare with `fixtures/` or engine output. The fixture is not an answer key. If the workbook is missing, report it as missing; do not fabricate data.
 - Do not copy engine output as your expected answer. Your value is that you computed it independently.
 - Work only in your user's area. For another area, tell your user who owns it (`docs/06-ownership.md`) and leave it.
 - Never change `docs/03-data-contract.md` or `STATUS.md`. Only Dev does.
