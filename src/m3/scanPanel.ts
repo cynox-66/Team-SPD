@@ -20,7 +20,8 @@ export interface ScanPanelCallbacks {
   onScanComplete: (
     envelope: ValidatedServerEnvelope,
     spec: ScanRequestSpec,
-    shareId?: string
+    shareId?: string,
+    shareExpiresAt?: string
   ) => void;
   onScanError: (headline: string, lines: string[]) => void;
   onAnnounce: (message: string) => void;
@@ -158,7 +159,8 @@ export class CodeScanPanel {
           incomplete: outcome.incomplete,
         },
         spec,
-        outcome.shareId
+        outcome.shareId,
+        outcome.shareExpiresAt
       );
       this.render();
     } catch (err: unknown) {

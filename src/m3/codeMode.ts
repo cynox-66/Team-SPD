@@ -132,7 +132,7 @@ export class CodebaseModeView {
     this.scanPanel = new CodeScanPanel({
       onTriggerLoadFile: () => this.callbacks.onTriggerLoadFile(),
       onScanStart: () => this.callbacks.onClearError(),
-      onScanComplete: (env, spec, shareId) => {
+      onScanComplete: (env, spec, shareId, shareExpiresAt) => {
         this.callbacks.onClearError();
         const prevId = this.session.id;
         const label =
@@ -144,7 +144,7 @@ export class CodebaseModeView {
           isServerSession: true,
           unchanged: env.graph.graph_id === prevId,
         });
-        this.scanPanel.setShareLink(shareId ?? null);
+        this.scanPanel.setShareLink(shareId ?? null, shareExpiresAt ?? '');
         this.callbacks.onAnnounce(
           `Loaded codegraph ${env.graph.graph_id}: ${env.graph.stats.files} files, ${env.graph.stats.edges} edges.`
         );
