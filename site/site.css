@@ -190,3 +190,7 @@ body.setup-page{color:var(--setup-text)}
       to show it scrolls. */
 @media(min-width:1024px){.setup-progress{top:82px}.setup-progress::before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px;background:var(--bg)}}
 @media(max-width:600px){header.top nav{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}header.top nav a{min-height:44px;display:inline-flex;align-items:center}}
+
+/* Header legibility: opaque enough that scrolled content never shows through. */
+header.top{background:rgba(16,16,16,.96)}
+@media(min-width:601px) and (max-width:1087px){header.top{margin:12px 12px}}
