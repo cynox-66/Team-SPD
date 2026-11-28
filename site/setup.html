@@ -13,7 +13,10 @@
 <ol class="steps">
 <li><h3>Check Node.js</h3><p>You need Node 20.19 or newer, or 22.12 or newer. Open Terminal and run:</p><div class="code"><pre>node --version
 which node</pre><button type="button">Copy</button></div><p>If it is older or missing, install the current LTS from <a href="https://nodejs.org/">nodejs.org</a>. Keep the output of <code class="i">which node</code> for step 4.</p></li>
-<li><h3>Get the project folder</h3><p>The source repository is currently private. Get the project folder from the Team SPD maintainers and unzip it somewhere you will keep it, for example <code class="i">~/faultline</code>. Public clone instructions will go here once the repository is public.</p></li>
+<li><h3>Get the project folder</h3><p>The source is public. In Terminal, clone it into a new <code class="i">~/faultline</code> folder:</p><div class="code"><pre>cd ~
+git clone --depth 1 \
+  https://github.com/cynox-66/Team-SPD.git \
+  faultline</pre><button type="button">Copy</button></div><p>No git? <a href="https://github.com/cynox-66/Team-SPD/archive/refs/heads/main.zip">Download the ZIP</a>, unzip it, and rename the unzipped folder <code class="i">faultline</code> in your home folder so the next step works as written.</p></li>
 <li><h3>Install and build</h3><p>In Terminal, from the project folder:</p><div class="code"><pre>cd ~/faultline
 npm ci
 npm run build
