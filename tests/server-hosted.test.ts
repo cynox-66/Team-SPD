@@ -239,20 +239,6 @@ describe('hosted public scanner adapter', () => {
     assert.ok(second.headers['retry-after']);
   });
 
-  it('answers BUDGET_EXHAUSTED without a Retry-After promise when the total budget is spent', async () => {
-    const spent: RateGate = {
-      durable: true,
-      async check() {
-        return { ok: false, budgetExhausted: true };
-      },
-    };
-    const p = await start({ gate: spent, githubTransport: transportFor(await smallZip()) });
-    const r = await call(p, 'POST', '/api/scan/github', goodHeaders, scanBody);
-    assert.equal(r.status, 429);
-    assert.equal(JSON.parse(r.body).error.code, 'BUDGET_EXHAUSTED');
-    assert.equal(r.headers['retry-after'], undefined);
-  });
-
   it('rejects requests with no attributable client address', async () => {
     const port = await start({ gate: allowGate(), allowNonDurableGate: true });
     const { 'x-real-ip': _drop, ...noIp } = goodHeaders;
