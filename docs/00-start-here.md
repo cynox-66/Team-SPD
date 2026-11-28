@@ -23,8 +23,12 @@ If you use an AI coding tool, it reads `AGENTS.md` first and then `agents/<your-
 - What we do not know is written down as unknown. See `docs/10-open-questions.md`. Never present an assumption as a fact.
 - No secrets in the repo, ever (tokens, passwords, API keys).
 
+## Known schedule
+
+- Start 9 AM Sat, final submission 9 AM Sun sharp via a Google Form (source: the organizer schedule message Dev forwarded on 27 Nov 2026). Dev is team captain and submits.
+
 ## Facts that are not confirmed
 
-- Schedule (start 9 AM Sat, submission 9 AM Sun) and prize figures come from Dev, not from the organizers' documents.
-- Whether the Antigravity side panel works on any given laptop is untested.
+- Prize figures come from Dev, not from the organizers' documents.
+- The MCP side panel is not implemented. The supported visual surface is the browser view (static page or `npm run serve`).
 - The four rule questions in `docs/10-open-questions.md` are open.

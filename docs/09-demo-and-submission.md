@@ -7,7 +7,7 @@ A runnable repo with commit history from the event window, a prototype (local or
 1. **1 min, problem and value.** Dev's KubeArmor story in one sentence, then say plainly that the PS-04 dataset models services and dependencies, not source files — and Faultline bridges both views without mixing their semantics.
 2. **1 min, architecture.** Show the pure impact engine, rule assumptions (`docs/10-open-questions.md`), plain-text coding-agent brief, single-file offline web workbench, optional `127.0.0.1` companion scan server (`npm run serve`), and read-only stdio MCP server (`src/m4/`).
 3. **3 min, live.**
-   - **Service map (~2 min 15s)**: Open `CH009` in the panel or browser view (note the browser view over local HTTP / static `dist/web/index.html` is the primary visual surface because MCP App side-panel rendering is unverified and the optional panel bridge is not implemented). Click `S057` and read its strongest path and `L097` evidence. Toggle the `R5` label-order rule (`Degraded` vs `Uncertain`), noting explicitly that **this rule is our assumption, not an official organizer rule**, and show 4 practice changes / 14 service labels change (`CH009` swaps rank order on 5 affected rows). Run `what-if` on `L097` to see downstream labels update hypothetically, then copy the plain-text brief (or call `analyse_change` via MCP/CLI).
+   - **Service map (~2 min 15s)**: Open `CH009` in the browser view (static `dist/web/index.html` or `npm run serve`). This is the only supported visual surface: the optional MCP side panel is not implemented. Click `S057` and read its strongest path and `L097` evidence. Toggle the `R5` label-order rule (`Degraded` vs `Uncertain`), noting explicitly that **this rule is our assumption, not an official organizer rule**, and show 4 practice changes / 14 service labels change (`CH009` swaps rank order on 5 affected rows). Run `what-if` on `L097` to see downstream labels update hypothetically, then copy the plain-text brief (or call `analyse_change` via MCP/CLI).
    - **Codebase map (at most 45s — "the same idea on a real repository")**: Switch to **Codebase map** (`npm run serve -- --allow-root .`), show a scan of a public repository (`sindresorhus/ky`) or this local folder, click a top fan-in hub, and inspect backwards change reach (`imported_by`) alongside the persistent `"Static import analysis. This is not a service risk label or an outage prediction."` notice.
 4. **1 min, unseen change.** Ask the jury for an unseen service change matching one of the change types the engine supports (`schema_change`, `endpoint_deprecation`, `rate_limit_change`, `retry_timeout_change`, `auth_change`, `deprecation`). Type it into Service mode, inspect paths and cycle termination, and show the batch CSV/JSON export (`npm run analyze -- --batch ...`) for multiple changes together.
 5. **2 min, questions.** Prepared answers below.
@@ -25,11 +25,11 @@ A runnable repo with commit history from the event window, a prototype (local or
 2. If the network fails during live GitHub URL scanning, switch to **Local folder** scan on `.` (`Team-SPD`) or use the built-in 15-file TypeScript sample project (`cg-4b8fc913c1b7`).
 3. If the browser UI fails, run `npm run analyze -- --all-36` / `npm run code:reach` from the command line and read the plain-text brief.
 
-## Submission checklist (Aadi owns; items needing human sign-off)
+## Submission checklist (Dev, as team captain, submits the Google Form; items needing human sign-off)
 - [ ] README: what it is, how to run static & served modes, all CLI/MCP commands verified (`README.md`)
 - [ ] Evaluation evidence: exact tested counts & unverified gaps (`docs/13-evaluation.md`)
 - [ ] Third-party libraries & licences generated cleanly; AI tool use teammate list confirmed by Dev (`README.md`)
 - [ ] Commit history verified as honest work from the event window (`RELEASE.md`)
 - [ ] Assumptions and open organizer questions listed (`docs/10-open-questions.md`)
 - [ ] Demo rehearsed once end to end & manual checks ticked (`docs/manual-checks.md`)
-- [ ] Submitted one hour before the confirmed deadline
+- [ ] Submitted at least one hour before the 9:00 AM Sunday deadline (via the organizers' Google Form)

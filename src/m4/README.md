@@ -39,7 +39,7 @@ All diagnostics go to `stderr`; `stdout` is reserved strictly for MCP JSON-RPC p
 ## Panel resource (`ui://before-it-breaks/panel.html`)
 
 - Serves `<repoRoot>/dist/web/index.html` (or `PS04_VIEW_HTML`) with MIME type `text/html;profile=mcp-app`.
-- Only the service-map tools advertise `_meta.ui.resourceUri`; the codebase-map tools do not pair with the panel resource until a host bridge exists.
+- Only the service-map tools advertise `_meta.ui.resourceUri`; the codebase-map tools are not paired with the panel resource. No host panel bridge is implemented.
 
 ## Example MCP host config (stdio)
 

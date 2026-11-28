@@ -1,4 +1,4 @@
-# Dev Jaiswal (cynox-66): Engine lead, integration owner, final reviewer
+# Dev Jaiswal (cynox-66): Team captain, engine lead, integration owner, final reviewer, Google Form submitter
 
 Proposed assignment for Dev's review. Dev may change it; the change is made in `docs/06-ownership.md`.
 

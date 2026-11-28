@@ -1,4 +1,4 @@
-# Aadi Shah (AAdIprog): Team captain: organizers, demo, submission
+# Aadi Shah (AAdIprog): Organizers, demo
 
 Proposed assignment for Dev's review. Dev may change it; the change is made in `docs/06-ownership.md`.
 
@@ -14,7 +14,7 @@ Proposed assignment for Dev's review. Dev may change it; the change is made in `
 - Tell Dev how much time you have for each block tomorrow, so the plan fits.
 
 ## When STATUS.md says BUILD
-- Keep the submission checklist current. Pull requests that touch only docs are yours to open.
+- Help keep the submission checklist current (Dev, as team captain, submits the Google Form). Pull requests that touch only docs are yours to open.
 - Lead one full rehearsal of the 8-minute demo before the freeze.
 
 ## Inputs and outputs

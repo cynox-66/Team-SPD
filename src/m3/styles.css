@@ -1835,4 +1835,37 @@ body {
     align-items: center;
     padding: 8px 4px;
   }
+
+  /* Every control reaches 44 x 44 CSS px on phones (checked in both dimensions). */
+  .btn-sm {
+    min-width: 44px;
+  }
+
+  select,
+  .search-input,
+  .batch-actions select {
+    min-height: 44px;
+    height: auto;
+  }
+
+  .rule-option,
+  .code-check-label {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 4px;
+  }
+
+  .rule-option input[type="checkbox"],
+  .rule-option input[type="radio"],
+  .code-check-label input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
+
+  .collapsible-summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
 }

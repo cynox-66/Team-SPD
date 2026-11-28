@@ -90,7 +90,7 @@ By default, no folders are allowed until you configure `FAULTLINE_ALLOWED_ROOTS`
 FAULTLINE_GOLDEN_KY=/path/to/local/ky node --test dist/tests/code-golden-ky.test.js
 ```
 
-It scans `source` and `test` and verifies `77` scanned files and `182` distinct `(from, to)` file pairs.
+It scans `source` and `test` and verifies `77` scanned files and `182` distinct `(from, to)` file pairs. This is a narrower scope than the whole-archive GitHub scan of `sindresorhus/ky` in `docs/13-evaluation.md` (`98` files, `190` edges), so the two sets of counts are both correct and not comparable.
 
 ## Static vs Served mode
 
