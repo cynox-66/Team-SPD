@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const plug = path.join(repoRoot, 'plugins', 'faultline');
@@ -32,6 +33,22 @@ describe('prebuilt plugin bundle (plugins/faultline)', () => {
     assert.equal(a, b);
     assert.match(a, /^---\nname: faultline\ndescription: /);
     assert.match(a, /Never say a change is safe/);
+  });
+
+  it('bundle is fresh: recorded source hash matches the current source files', () => {
+    const info = readJson(path.join(plug, 'BUILD_INFO.json')) as { sources: string[]; sha256: string };
+    assert.ok(info.sources.includes('src/m4/cli.ts') && info.sources.includes('src/m3b/brief.ts'));
+    const h = crypto.createHash('sha256');
+    for (const f of info.sources) h.update(f + '\n' + fs.readFileSync(path.join(repoRoot, f), 'utf8').replace(/\r\n/g, '\n') + '\n');
+    assert.equal(h.digest('hex'), info.sha256, 'plugin bundle is stale: run npm run build:plugin and commit the result');
+  });
+
+  it('ships third-party notices for every bundled package and a pointer in the bundle', () => {
+    const doc = fs.readFileSync(path.join(plug, 'THIRD_PARTY_LICENSES.md'), 'utf8');
+    for (const pkg of ['@modelcontextprotocol/sdk', 'typescript', 'zod', 'ajv']) assert.ok(doc.includes(`## ${pkg} `), `${pkg} notice present`);
+    assert.match(doc, /Apache License/);
+    const head = fs.readFileSync(path.join(plug, 'dist', 'src', 'm4', 'cli.mjs'), 'utf8').slice(0, 400);
+    assert.match(head, /THIRD_PARTY_LICENSES\.md/);
   });
 
   it('runs from a folder with no node_modules and lists the six tools', async (t) => {
