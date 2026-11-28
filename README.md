@@ -19,13 +19,17 @@ Try it without installing anything: <https://faultline-team-spd.vercel.app/app/>
 
 Add it to your AI coding tool. You need Node.js 20.19+ or 22.12+ and nothing else: the plugin ships prebuilt, so there is no `npm ci` and no build.
 
+**Claude Code (no clone needed):** run `/plugin marketplace add cynox-66/Team-SPD`, then `/plugin install faultline@team-spd`.
+
+For the other tools, clone once:
+
 ```sh
 git clone --depth 1 https://github.com/cynox-66/Team-SPD.git faultline
 ```
 
 | Tool | Command | Status |
 | --- | --- | --- |
-| Claude Code | `/plugin marketplace add ./faultline` then `/plugin install faultline@team-spd` | Installed and MCP connection checked with Claude Code 2.1.332. A model tool call was not run. |
+| Claude Code | the two commands above, or `/plugin marketplace add ./faultline` after cloning | Installed from the GitHub branch in a clean profile and the MCP server connected, with Claude Code 2.1.332. A model tool call was not run. |
 | Antigravity | `agy plugin validate --strict ./faultline/plugins/faultline` then `agy plugin install ./faultline/plugins/faultline` | Follows the documented plugin format. Not yet run in Antigravity. |
 | Codex | `codex mcp add faultline -- node "$PWD/faultline/plugins/faultline/dist/src/m4/cli.mjs"` | Config entry created with Codex 0.172.0. A live tool call was not run. |
 | Any MCP client | Run `node faultline/plugins/faultline/dist/src/m4/cli.mjs` as a stdio server | Smoke-tested from an empty folder: 6 tools listed, a change analysed, a folder scanned. |
