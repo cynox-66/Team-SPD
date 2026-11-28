@@ -1,6 +1,6 @@
 # Agent instructions for Aadi Shah (GitHub: AAdIprog)
 
-You are working for **Aadi Shah** on Team SPD, PS-04 "Before It Breaks". Role: Team captain: organizers, demo, submission.
+You are working for **Aadi Shah** on Team SPD, PS-04 "Before It Breaks". Role: Organizers, demo. (Dev is team captain and submits the Google Form, per Dev's decision on 29 Nov 2026.)
 This file was selected because the user told you (or their GitHub handle showed) they are Aadi Shah. If that is not so, stop and read `AGENTS.md` again.
 
 ## First, every session
