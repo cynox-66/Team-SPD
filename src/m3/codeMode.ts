@@ -176,7 +176,7 @@ export class CodebaseModeView {
     this.graphCanvasEl = el('div', {
       className: 'graph-canvas',
       id: 'code-focus-graph',
-      attrs: { role: 'img', 'aria-label': 'Interactive file import focus graph' },
+      attrs: { role: 'img', tabindex: '0', 'aria-label': 'Interactive file import focus graph. Focus it, then use arrow keys to pan, plus and minus to zoom, 0 to fit.' },
     });
 
     this.inspectorBodySlot = el('div', { className: 'pane-body' });
@@ -1156,6 +1156,30 @@ export class CodebaseModeView {
     });
 
     this.fitReadable(36);
+
+    this.graphCanvasEl.onkeydown = (ev: KeyboardEvent) => {
+      const cy = this.cy;
+      if (!cy) return;
+      const step = 80;
+      const pan: Record<string, [number, number]> = {
+        ArrowLeft: [step, 0],
+        ArrowRight: [-step, 0],
+        ArrowUp: [0, step],
+        ArrowDown: [0, -step],
+      };
+      if (pan[ev.key]) {
+        cy.panBy({ x: pan[ev.key][0], y: pan[ev.key][1] });
+      } else if (ev.key === '+' || ev.key === '=') {
+        this.zoomIn();
+      } else if (ev.key === '-') {
+        this.zoomOut();
+      } else if (ev.key === '0') {
+        this.fit();
+      } else {
+        return;
+      }
+      ev.preventDefault();
+    };
 
     this.cy.on('tap', 'node', (evt) => {
       const id = evt.target.id();
