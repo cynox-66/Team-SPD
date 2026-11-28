@@ -9,10 +9,14 @@ import {
   resolveDefaultRepoRoot,
   VIEW_RESOURCE_URI,
 } from './handlers.js';
+import { registerCodeTools } from './codeTools.js';
 import { handleWhatIfEdge } from './whatifTool.js';
 
 export interface CreateServerOptions {
   repoRoot?: string;
+  allowedRoots?: string[];
+  codeScanDeadlineMs?: number;
+  beforeCodeScanHook?: () => Promise<void>;
 }
 
 const ContractTypeSchema = z.enum(['API', 'Data', 'Event', 'Auth']);
@@ -256,6 +260,12 @@ export function createBeforeItBreaksServer(
       }
     }
   );
+
+  registerCodeTools(server, {
+    allowedRoots: options.allowedRoots ?? [],
+    scanDeadlineMs: options.codeScanDeadlineMs,
+    beforeScanHook: options.beforeCodeScanHook,
+  });
 
   return server;
 }
