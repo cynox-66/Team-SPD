@@ -131,6 +131,7 @@ export class CodebaseModeView {
     ]);
     this.scanPanel = new CodeScanPanel({
       onTriggerLoadFile: () => this.callbacks.onTriggerLoadFile(),
+      onScanStart: () => this.callbacks.onClearError(),
       onScanComplete: (env, spec) => {
         this.callbacks.onClearError();
         const prevId = this.session.id;

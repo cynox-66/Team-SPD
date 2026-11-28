@@ -18,6 +18,7 @@ If organizer answers arrive: whether engine defaults change is Dev's decision. K
 - **Token savings**: Any token saving from our brief is unmeasured and not claimed.
 - **AI disclosure requirement**: `docs/09-demo-and-submission.md` lists third-party libraries as the challenge-book requirement and AI disclosure in the team checklist; whether organizers require AI-use disclosure is unconfirmed.
 - **Codebase map in real MCP hosts, large repos, and monorepos**: `scan_codebase`, `code_reach`, and `code_overview` were verified in-process via `InMemoryTransport` and over local fixtures; behaviour inside a real MCP host UI, on very large repositories (thousands of files), and across multi-package workspace/project-reference monorepos (where v1 does not follow cross-package workspace exports or TypeScript project references) is unverified.
+- **Optional MCP Apps panel bridge (`@modelcontextprotocol/ext-apps@1.7.5`)**: Not implemented. Trialed in PR 3 and removed at the Part 4 bundle gate because bundling `@modelcontextprotocol/ext-apps@1.7.5` with Zod/MCP SDK internals grew `dist/web/index.html` from `737,501` bytes to `1,190,947` bytes and injected six external `http(s)` URL strings (`rolldown.rs`, `json-schema.org`, `*.example.com`), failing both `tests/m3-hardening.test.ts` and `scripts/check-bundle.mjs`. The standalone web view (static `file://` or `npm run serve`) and CLI/MCP plain-text outputs are the supported surfaces.
 
 ## Deferred, not forgotten
 - Optional telemetry panel (nothing started, no owner).

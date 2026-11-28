@@ -73,3 +73,40 @@ All PR 2 numbers below were measured directly on branch `dev/faultline-code-map`
 - Very large real-world repositories (thousands of files) and multi-package monorepos relying on workspace `package.json` `exports` or TypeScript project references.
 - Real MCP host interaction (Antigravity App / VS Code Copilot / Claude Desktop) invoking `scan_codebase`, `code_reach`, and `code_overview`.
 - Direct `file://` browser verification: Playwright MCP blocks `file://` URLs (`Error: Access to "file:" protocol is blocked`), so headless Chromium verified the single-file `dist/web/index.html` over local `http://127.0.0.1:4173/` with `0` console errors, `0` warnings, `0` external network requests, and `0` horizontal overflow at `390px`, `768px`, and `1280px`. Opening `dist/web/index.html` directly via `file://` in a user browser remains unverified.
+
+## PR 3: Localhost companion server, GitHub URL ingest, polish & release readiness
+
+All PR 3 numbers below were measured directly on branch `dev/faultline-access-release` (branched from PR 2 merge commit `7c99c2299c6ef511982d497c11f7dc6c90f50578`) on macOS (`arm64`), Node `v20.20.2`, and npm `10.8.2`.
+
+### Measured commands, bundle size, live scan, and browser timings
+
+- **Verification gate (`npm run verify`)**:
+  - **Command**: `npm run verify` (runs `typecheck`, `build`, `build:web`, `node --test dist/tests/*.test.js`, `scripts/check-bundle.mjs`, `scripts/licenses.mjs --check`).
+  - **Baseline on `origin/main` (`7c99c2299c6ef511982d497c11f7dc6c90f50578`)**: `120` tests across `22` suites (`119` pass, `0` fail, `1` skipped `T25`); web bundle `718,965` bytes (`702.1 KiB`, gzip `201.14 kB`).
+  - **Final on `dev/faultline-access-release`**: `132` tests across `25` suites: `131` pass, `0` fail, `1` skipped (`T25` opt-in `FAULTLINE_GOLDEN_KY`); web bundle `dist/web/index.html` = `737,697` bytes (`720.4 KiB < 10 MiB`, gzip `206.29 kB`), `0` forbidden tokens (`createSourceFile`, `node:`, `child_process`, `codeload`, `worker_threads`, `node:crypto`, `"externalized"`), `0` external `http(s)` URLs besides `http://www.w3.org/2000/svg`; `11` direct packages verified against allow-list (`npm run verify` will be re-run cleanly after doc commits and pasted in the PR).
+- **Optional MCP Apps bridge decision (Part 4 gate)**: `@modelcontextprotocol/ext-apps@1.7.5` was installed and tested, expanding `dist/web/index.html` to `1,190,947` bytes (`1,163.0 KiB`) and pulling six disallowed external `http(s)` URL strings (`rolldown.rs`, `json-schema.org`, `*.example.com`) into the bundle, failing both `tests/m3-hardening.test.ts` and `scripts/check-bundle.mjs`. Per the Part 4 gate, the package and bridge code were cleanly removed.
+- **Manual live GitHub URL scan (`node scripts/manual-github-scan.mjs`, `2026-11-28`)**:
+  - Target: `https://github.com/sindresorhus/ky` (`3541888878c4d303a8bc2ad61815f4e048f55a5d`).
+  - Measured output: `downloaded_bytes = 470,761`, `graph_id = "cg-3f5331450c5c"`, `valid = true`, `files = 98`, `edges = 190` (`type_only = 49`, `dynamic = 4`), `unresolved = 93`, `truncated = false`, `inflate_calls = 100`, `size_mismatch = 0`, `corrupt = 0`, `budget_refused = 0`.
+- **Browser measurements (Playwright Chromium on this machine only — not promised across hardware)**:
+  - Served mode (`http://127.0.0.1:4174/`): initial load-to-rendered built-in Service map `48 ms`; selecting `S057` row `15.8 ms`; switching Service -> Codebase `11.5 ms`; selecting a code file `4.3 ms`; switching Codebase -> Service `0.3 ms`.
+  - Live browser GitHub URL scan of `https://github.com/sindresorhus/ky`: succeeded (`cg-0b1862904fa0` at `HEAD`, `98 files · 190 edges · 93 unresolved`).
+  - Static mode (`http://127.0.0.1:4175/`) & served mode: `0` unexpected console errors, `0` page errors, `0` CSP violations under server CSP (`default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`), `0` horizontal overflow at `1280px`, `768px`, and `390px`, all visible interactive controls `>= 44px` height at `390px`, and `Help / limits` dialog verified for focus trap + `Escape` focus return.
+  - Note: `T28` (`tests/server-http.test.ts`) requires loopback socket permission (`127.0.0.1`), so inside restricted OS sandboxes it runs with host/loopback permission enabled.
+
+### PR 3 test families and what each does NOT prove
+
+| Test family | Files | What it checks | What it does NOT prove |
+| --- | --- | --- | --- |
+| T26 GitHub URL & SSRF transport | `tests/server-github.test.ts` | Canonical URL parsing, private/reserved/IPv4-mapped/NAT64 IP block at connect time, 50 MiB stream abort, max 3 `codeload.github.com` redirects, 404/429 messages, timeouts. | Does not test live GitHub API uptime or private repositories (explicitly out of scope). |
+| T27 Bounded ZIP reader & notices | `tests/server-github.test.ts`, `tests/code-web.test.ts` | STORED/DEFLATE extraction, single-folder strip, NFC collision checks, 300 MiB lying-size defense without inflating, CRC checks, EOCD `> 20,000` / local-CD mismatch / overlap rejection, 200 MiB budget refusal, `INCOMPLETE SCAN:` notice preservation across export round-trip. | Does not handle Zip64 (>4 GiB) or encrypted archives (explicitly rejected/skipped). |
+| T28 Companion HTTP server security | `tests/server-http.test.ts` | Loopback binding (`127.0.0.1`), Host/Origin/`x-faultline-token`/`Sec-Fetch-Site`/`Content-Type`/16 KiB checks, strict CSP, no absolute paths in `/api/capabilities`, allow-listed local scan, `409 BUSY`, cancel, disconnect, worker crash/OOM/timeout isolation. | Does not audit multi-tenant hosting, reverse-proxy TLS, or internet-exposed deployments. |
+| T29 Release gates (`npm run verify`) | `scripts/verify.mjs`, `check-bundle.mjs`, `licenses.mjs` | Sequential typecheck, build, web bundle, all `dist/tests/*.test.js`, offline bundle & forbidden-token check, license allow-list verification across all 11 direct dependencies. | Does not audit transitive packages or replace manual checks in `docs/manual-checks.md`. |
+
+### What was not tested in PR 3
+
+- **Unseen organizer/jury changes**: still not released.
+- **MCP host UI side panel (`Antigravity App 2.34.0+`)**: unverified on hardware (`ext-apps` panel bridge removed; standalone page + CLI/MCP text output are the supported surfaces).
+- **Real OS clipboard copy/paste** in user desktop browsers (`navigator.clipboard` fallback dialog tested structurally only; manual test listed in `docs/manual-checks.md`).
+- **Opening `dist/web/index.html` directly via `file://`** across macOS/Windows browsers (Playwright blocks `file://`, verified static mode via local HTTP `127.0.0.1:4175`; manual `file://` pass listed in `docs/manual-checks.md`).
+- **Very large real-world repositories (thousands of files) and multi-package monorepos** relying on cross-package workspace `exports` or TS project `references`.
