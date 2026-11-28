@@ -8,6 +8,8 @@ export interface ServerCapabilities {
   github: boolean;
   limits: Record<string, number>;
   version: string;
+  /** True only for the public hosted deployment: same-origin scanner, no page token, no local folders. */
+  hosted?: boolean;
 }
 
 export type CapabilitiesResult =
@@ -29,6 +31,12 @@ const PAGE_TOKEN = (() => {
   const meta = document.querySelector('meta[name="faultline-token"]');
   return meta?.getAttribute('content')?.trim() ?? '';
 })();
+
+let hostedMode = false;
+
+export function isHostedMode(): boolean {
+  return hostedMode;
+}
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
@@ -104,12 +112,19 @@ export function validateCapabilitiesPayload(raw: unknown): CapabilitiesResult {
     }
     roots.push({ id: r.id, label: r.label });
   }
+  if (raw.hosted !== undefined && typeof raw.hosted !== 'boolean') {
+    return { served: false };
+  }
+  if (raw.hosted === true && roots.length > 0) {
+    return { served: false };
+  }
   return {
     served: true,
     local_roots: roots,
     github: raw.github,
     limits: isPlainObject(raw.limits) ? (raw.limits as Record<string, number>) : {},
     version: typeof raw.version === 'string' ? raw.version : '0.1.0',
+    ...(raw.hosted === true ? { hosted: true } : {}),
   };
 }
 
@@ -117,7 +132,7 @@ export async function detectServerCapabilities(): Promise<CapabilitiesResult> {
   if (typeof window !== 'undefined' && window.location?.protocol === 'file:') {
     return { served: false };
   }
-  if (!PAGE_TOKEN || typeof fetch !== 'function') {
+  if (typeof fetch !== 'function') {
     return { served: false };
   }
   try {
@@ -128,7 +143,14 @@ export async function detectServerCapabilities(): Promise<CapabilitiesResult> {
     });
     if (!res.ok) return { served: false };
     const parsed: unknown = await res.json();
-    return validateCapabilitiesPayload(parsed);
+    const result = validateCapabilitiesPayload(parsed);
+    // Without a page token only the public hosted deployment counts as "served".
+    // A local companion page always carries a token, so a tokenless page stays static otherwise.
+    if (result.served && !PAGE_TOKEN && result.hosted !== true) {
+      return { served: false };
+    }
+    hostedMode = result.served && result.hosted === true;
+    return result;
   } catch {
     return { served: false };
   }
@@ -139,7 +161,7 @@ async function postScanEndpoint(
   payload: Record<string, unknown>,
   signal?: AbortSignal
 ): Promise<ServerScanOutcome> {
-  if (!PAGE_TOKEN) {
+  if (!PAGE_TOKEN && !hostedMode) {
     return { ok: false, message: 'Needs the local companion server: run npm run serve.' };
   }
 
@@ -151,7 +173,7 @@ async function postScanEndpoint(
       signal,
       headers: {
         'Content-Type': 'application/json',
-        'x-faultline-token': PAGE_TOKEN,
+        ...(hostedMode ? {} : { 'x-faultline-token': PAGE_TOKEN }),
       },
       body: JSON.stringify(payload),
     });
@@ -159,7 +181,12 @@ async function postScanEndpoint(
     if ((err as { name?: string })?.name === 'AbortError') {
       return { ok: false, message: 'Scan cancelled.' };
     }
-    return { ok: false, message: 'Could not reach the local companion server.' };
+    return {
+      ok: false,
+      message: hostedMode
+        ? 'Could not reach the scanner. Check your connection and try again.'
+        : 'Could not reach the local companion server.',
+    };
   }
 
   let bodyJson: unknown;
@@ -207,7 +234,8 @@ export async function requestGitHubScan(
 }
 
 export async function requestCancelScan(): Promise<void> {
-  if (!PAGE_TOKEN || typeof fetch !== 'function') return;
+  // Hosted: aborting the in-flight request is the cancel (the server stops the scan on disconnect).
+  if (hostedMode || !PAGE_TOKEN || typeof fetch !== 'function') return;
   try {
     await fetch('/api/scan/cancel', {
       method: 'POST',

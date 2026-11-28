@@ -1,6 +1,7 @@
 import { clearAndAppend, el } from './dom.js';
 import {
   requestCancelScan,
+  isHostedMode,
   requestGitHubScan,
   requestLocalScan,
   type CapabilitiesResult,
@@ -299,7 +300,9 @@ export class CodeScanPanel {
             ])
           : !githubAllowed
             ? el('p', { className: 'code-scan-disabled-note' }, [
-                'GitHub URL scanning is disabled on this server (--no-github).',
+                isHostedMode()
+                  ? 'Public scanning is switched off on this deployment. Run the workbench locally to scan a repository.'
+                  : 'GitHub URL scanning is disabled on this server (--no-github).',
               ])
             : null,
         el('div', { className: 'code-scan-form-row' }, [urlInput, scanBtn]),
@@ -385,7 +388,9 @@ export class CodeScanPanel {
             ])
           : localRoots.length === 0
             ? el('p', { className: 'code-scan-disabled-note' }, [
-                'No local folder is allow-listed yet. Restart with npm run serve -- --allow-root <dir>.',
+                isHostedMode()
+                  ? 'Folder scans only run on your own computer: use npm run serve -- --allow-root <dir>. This website cannot read local folders.'
+                  : 'No local folder is allow-listed yet. Restart with npm run serve -- --allow-root <dir>.',
               ])
             : null,
         el('div', { className: 'code-scan-form-row' }, [rootSelect, subInput, scanBtn]),
