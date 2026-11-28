@@ -1,6 +1,6 @@
 # Aadi Shah (AAdIprog): Team captain: organizers, demo, submission
 
-Initial assignment from Dev. Dev may change it; the change is made in `docs/06-ownership.md`.
+Proposed assignment for Dev's review. Dev may change it; the change is made in `docs/06-ownership.md`.
 
 ## You own
 - Asking the organizers the four questions in `docs/10` at the first chance and passing answers to Sakshi to record
