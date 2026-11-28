@@ -3,6 +3,7 @@ import snapshotData from '../../snapshot.json' with { type: 'json' };
 import ch009FixtureBrief from '../../fixtures/ch009.brief.txt?raw';
 import type { ContractType, Snapshot } from '../types.js';
 import { EMPTY_CONSUMERS_WARNING } from '../m2/index.js';
+import { generateBrief } from '../m3b/brief.js';
 import { WorkbenchController, type RiskFilter, type WorkbenchState } from './controller.js';
 import { clearAndAppend, el } from './dom.js';
 import { DependencyGraphView } from './graphView.js';
@@ -23,6 +24,7 @@ const snapshot = snapshotData as Snapshot;
 const controller = new WorkbenchController({
   snapshot,
   initialChangeId: 'CH009',
+  briefGenerator: generateBrief,
   ch009FixtureBrief,
 });
 
