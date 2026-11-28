@@ -36,3 +36,11 @@ CREATE TABLE IF NOT EXISTS faultline_rate (
 
 CREATE INDEX IF NOT EXISTS faultline_rate_expires_at
   ON faultline_rate (expires_at);
+
+-- Non-resetting hosted scan attempt budget. No sweep or TTL touches this table.
+-- Re-open it only by hand, for example after Dev approves more attempts:
+--   UPDATE faultline_budget SET n = 0 WHERE name = 'scan_total';
+CREATE TABLE IF NOT EXISTS faultline_budget (
+  name TEXT PRIMARY KEY,
+  n    INTEGER NOT NULL
+);

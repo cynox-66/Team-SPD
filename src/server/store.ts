@@ -34,9 +34,14 @@ export const RATE_DAY_ROW_TTL_MS = 48 * 60 * 60 * 1000;
 /** A share is refused above this serialized size. The graph is never truncated to fit. */
 export const MAX_SHARE_PAYLOAD_BYTES = 4 * 1024 * 1024;
 
-/** Aggregate storage admission caps; oldest shares are evicted once either is exceeded. */
-export const MAX_STORED_ROWS = 2_000;
-export const MAX_STORED_BYTES = 256 * 1024 * 1024;
+/**
+ * SOFT aggregate caps with a wide safety margin under the Neon free tier. Eviction runs in the
+ * same statement as the insert but concurrent writers do not see each other, so this is NOT a hard
+ * cap. Real bound: every created share consumed one scan attempt from the total budget below, so
+ * storage can never exceed (total budget x MAX_SHARE_PAYLOAD_BYTES) even under concurrency.
+ */
+export const MAX_STORED_ROWS = 200;
+export const MAX_STORED_BYTES = 128 * 1024 * 1024;
 
 /**
  * Hosted rate budget (PROPOSED, pending final review). Counted in Neon so it is
@@ -44,10 +49,15 @@ export const MAX_STORED_BYTES = 256 * 1024 * 1024;
  * rejected ones: rejection only ever tightens the limit (fail-closed).
  */
 export const SHARE_LIMITS = {
-  scanPerIpPerMinute: 3,
-  scanPerIpPerHour: 15,
-  scanGlobalPerHour: 100,
-  scanGlobalPerDay: 500,
+  scanPerIpPerMinute: 2,
+  scanPerIpPerHour: 6,
+  scanGlobalPerHour: 8,
+  scanGlobalPerDay: 20,
+  /**
+   * Non-resetting total of scan ATTEMPTS (denied ones count), kept in faultline_budget, which no sweep
+   * touches. Only an explicit manual reset re-opens it (see scripts/faultline-neon.sql).
+   */
+  scanGlobalTotal: 20,
   readPerIpPerMinute: 120,
 } as const;
 
@@ -111,6 +121,7 @@ export type RateDenyReason =
   | 'ip_hour'
   | 'global_hour'
   | 'global_day'
+  | 'global_total'
   | 'read_minute';
 
 export type RateDecision =
@@ -122,6 +133,7 @@ export interface RateLimitValues {
   scanPerIpPerHour: number;
   scanGlobalPerHour: number;
   scanGlobalPerDay: number;
+  scanGlobalTotal: number;
   readPerIpPerMinute: number;
 }
 
@@ -228,9 +240,13 @@ export const SCAN_RATE_STATEMENT = `WITH sweep AS (
 ), d AS (
   INSERT INTO faultline_rate (bucket, n, expires_at) VALUES ($4, 1, $6)
   ON CONFLICT (bucket) DO UPDATE SET n = faultline_rate.n + 1 RETURNING n
+), e AS (
+  INSERT INTO faultline_budget (name, n) VALUES ('scan_total', 1)
+  ON CONFLICT (name) DO UPDATE SET n = faultline_budget.n + 1 RETURNING n
 )
 SELECT (SELECT n FROM a) AS ip_minute, (SELECT n FROM b) AS ip_hour,
-       (SELECT n FROM c) AS global_hour, (SELECT n FROM d) AS global_day`;
+       (SELECT n FROM c) AS global_hour, (SELECT n FROM d) AS global_day,
+       (SELECT n FROM e) AS global_total`;
 
 export const READ_RATE_STATEMENT = `WITH sweep AS (
   DELETE FROM faultline_rate WHERE expires_at <= now() RETURNING 1
@@ -249,10 +265,14 @@ async function run(sql: Sql, text: string, params: readonly unknown[]): Promise<
 }
 
 export function decideScanRate(
-  counts: { ipMinute: number; ipHour: number; globalHour: number; globalDay: number },
+  counts: { ipMinute: number; ipHour: number; globalHour: number; globalDay: number; globalTotal: number },
   limits: RateLimitValues,
   now: Date
 ): RateDecision {
+  if (counts.globalTotal > limits.scanGlobalTotal) {
+    // No retry time: this budget never resets by itself.
+    return { allowed: false, reason: 'global_total', retryAfterSeconds: 86400 };
+  }
   if (counts.ipMinute > limits.scanPerIpPerMinute) {
     return { allowed: false, reason: 'ip_minute', retryAfterSeconds: secondsUntilNextMinute(now) };
   }
@@ -298,6 +318,7 @@ export async function checkScanRate(
       ipHour: Number(row.ip_hour ?? 1),
       globalHour: Number(row.global_hour ?? 1),
       globalDay: Number(row.global_day ?? 1),
+      globalTotal: Number(row.global_total ?? 1),
     },
     limits,
     now
@@ -325,11 +346,9 @@ export const SHARE_CACHE_LOOKUP_STATEMENT =
   'SELECT id FROM faultline_shares WHERE cache_key = $1 AND expires_at > now()';
 
 /**
- * Insert + admission control + eviction in ONE statement (one transaction):
- * the aggregate caps count this row's own contribution, so a write can never
- * leave storage over cap once it commits. Concurrent writers each see the
- * pre-statement snapshot, so a burst can transiently overshoot by at most
- * (concurrent writers x max payload); the next committed write corrects it.
+ * Insert + eviction in ONE statement (one transaction). SOFT caps only: concurrent writers each see
+ * the pre-statement snapshot, so a burst can overshoot by (concurrent writers x max payload) until
+ * the next write corrects it. The hard bound is the scan attempt budget (see SHARE_LIMITS).
  * Caps: $11 max rows, $12 max bytes; $7 (this row's bytes) counts toward the
  * byte excess because data-modifying CTEs do not see each other's effects.
  */
