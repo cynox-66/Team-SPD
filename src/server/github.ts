@@ -566,7 +566,7 @@ export async function fetchGitHubArchive(
             reject(
               new GitHubFetchError(
                 'ARCHIVE_TOO_LARGE',
-                'Repository archive exceeds the 50 MiB download limit.',
+                `Repository archive exceeds the ${Math.round(maxBytes / (1024 * 1024))} MiB download limit.`,
                 413
               )
             );
