@@ -491,4 +491,47 @@ describe('T27 Bounded ZIP reader, lying-size defense, ZipScanFs, and incomplete 
     assert.equal(env.graph.warnings[0].startsWith('INCOMPLETE SCAN: '), true);
     assert.equal(env.graph.warnings[env.graph.warnings.length - 1], '(+6 more warnings)');
   });
+
+  it('rejects EOCD totalEntries > 20,000, local-vs-CD mismatches, and overlapping local byte ranges', () => {
+    // 1) EOCD totalEntries > 20,000
+    const badEocd = Buffer.alloc(22);
+    badEocd.writeUInt32LE(0x06054b50, 0);
+    badEocd.writeUInt16LE(20_001, 8);
+    badEocd.writeUInt16LE(20_001, 10);
+    badEocd.writeUInt32LE(46, 12);
+    badEocd.writeUInt32LE(0, 16);
+    assert.throws(() => prepareZipArchive(badEocd), /limit of 20000/i);
+
+    // 2) Local header mismatch vs central directory (local compression method disagrees with CD)
+    const baseZip = buildRawZip([
+      { name: 'a.ts', data: Buffer.from('export const a = 1;\n'), method: 0 },
+      { name: 'b.ts', data: Buffer.from('export const b = 2;\n'), method: 0 },
+    ]);
+    const prepA = prepareZipArchive(Buffer.from(baseZip));
+    const corruptLocal = Buffer.from(baseZip);
+    corruptLocal.writeUInt16LE(8, 8);
+    assert.throws(() => prepareZipArchive(corruptLocal), /Local header disagrees with central directory/);
+
+    // 3) Overlapping local byte ranges in two central directory headers
+    const overlapSrc = buildRawZip([
+      { name: 'a.ts', data: Buffer.alloc(60, 0x41), method: 0 },
+      { name: 'b.ts', data: Buffer.from('x\n'), method: 0 },
+    ]);
+    const prepOverlapSrc = prepareZipArchive(Buffer.from(overlapSrc));
+    const overlapBuf = Buffer.from(overlapSrc);
+    const e0 = prepOverlapSrc.entries[0];
+    const e1 = prepOverlapSrc.entries[1];
+    assert.ok(e0 && e1);
+    // Embed a valid local header for b.ts inside a.ts's compressed payload
+    const fakeLocalOffset = e0.dataStart + 2;
+    overlapSrc.copy(overlapBuf, fakeLocalOffset, e1.localOffset, e1.dataEnd);
+    const cdOffset = overlapBuf.readUInt32LE(overlapBuf.length - 6);
+    const cd0Size =
+      46 +
+      overlapBuf.readUInt16LE(cdOffset + 28) +
+      overlapBuf.readUInt16LE(cdOffset + 30) +
+      overlapBuf.readUInt16LE(cdOffset + 32);
+    overlapBuf.writeUInt32LE(fakeLocalOffset, cdOffset + cd0Size + 42);
+    assert.throws(() => prepareZipArchive(overlapBuf), /overlap/i);
+  });
 });

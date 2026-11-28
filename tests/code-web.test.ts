@@ -29,6 +29,7 @@ import {
   validateCapabilitiesPayload,
   validateServerScanEnvelope,
 } from '../src/m3/serverClient.js';
+import { attachServerNoticesToGraph } from '../src/server/notices.js';
 import type { Snapshot } from '../src/types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -305,6 +306,22 @@ describe('T24 Web Codebase mode model, wrong-mode guidance, import-graph boundar
       now - 25 * 3_600_000
     );
     assert.equal(oldPageAge.unverifiedStale, true);
+
+    // Incomplete-scan graph exported as bare JSON preserves graph_id and incomplete notice on re-upload
+    const serverEnv = attachServerNoticesToGraph(sampleCodeGraph, [
+      '1 archive file(s) exceeded memory safety checks.',
+    ]);
+    const serialized = JSON.stringify(serverEnv.graph);
+    const reuploaded = parseAndValidateUploadedCodeGraph(
+      'incomplete-export.codegraph.json',
+      Buffer.byteLength(serialized, 'utf8'),
+      serialized
+    );
+    assert.equal(reuploaded.ok, true);
+    if (reuploaded.ok) {
+      assert.equal(reuploaded.session.graph.graph_id, sampleCodeGraph.graph_id);
+      assert.equal(hasIncompleteScanNotice(reuploaded.session.graph), true);
+    }
   });
 
   it('Gate G9 vocabulary audit: code-map modules never use High, Degraded, Uncertain, or risk outside the 3 allowed disclaimer clauses', (t) => {
