@@ -13,9 +13,13 @@
       else{setS('warn','Not switched on yet','Share links are not switched on yet.');}
     }).catch(function(){setH('warn','Unavailable','Could not reach the scanner, so we are not claiming it works. Try the local server.');setS('warn','Unavailable','Could not check share links, so we are not claiming they work.');});}
   }
+  // Step 4: Copy stays inert until both path inputs hold a usable value.
+  // render() owns this flag; the click handler only reads it.
+  var cfgReady = false;
   document.querySelectorAll('.code button').forEach(function(b){
     b.addEventListener('click', function(){
       var pre = b.parentNode.querySelector('pre'); if(/^Fix the paths/.test(pre.textContent)){return;}
+      if (pre.id === 'config-out' && !cfgReady) { return; }
       var done = function(ok){ b.textContent = ok ? 'Copied' : 'Select + copy'; b.classList.toggle('setup-copied', ok); setTimeout(function(){ b.textContent = 'Copy'; b.classList.remove('setup-copied'); }, 1800); };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(pre.textContent).then(function(){done(true);}, function(){selectAll(pre);done(false);});
@@ -28,11 +32,15 @@
   var node = document.getElementById('node-path');
   var out = document.getElementById('config-out');
   var warn = document.getElementById('config-warn');
+  var cfgBtn = out && out.parentNode ? out.parentNode.querySelector('button') : null;
   if (repo && node && out) {
     var render = function(){
       var r = repo.value.trim().replace(/\/+$/, ''), n = node.value.trim();
       var bad = (r && r.charAt(0) !== '/') || (n && n.charAt(0) !== '/') || /["\\\n]/.test(r + n);
-      warn.textContent = bad ? 'Use absolute paths that start with / and have no quotes or backslashes.' : '';
+      var ready = !bad && r !== '' && n !== '';
+      cfgReady = ready;
+      if (cfgBtn) { cfgBtn.setAttribute('aria-disabled', ready ? 'false' : 'true'); }
+      warn.textContent = bad ? 'Use absolute paths that start with / and have no quotes or backslashes.' : (ready ? '' : 'Fill in both paths above to copy your config entry.');
       if(bad){out.textContent='Fix the paths above to see your config entry.';return;}
       var R = r || '<ABS_PATH_TO_REPO>', N = n || '<ABS_PATH_TO_NODE>';
       out.textContent = JSON.stringify({mcpServers:{'before-it-breaks':{command:N,args:[R+'/dist/src/m4/cli.js'],env:{PS04_SNAPSHOT_PATH:R+'/snapshot.json',PS04_VIEW_HTML:R+'/dist/web/index.html',FAULTLINE_ALLOWED_ROOTS:R}}}}, null, 2);

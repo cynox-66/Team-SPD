@@ -143,6 +143,10 @@ body.setup-page{color:var(--setup-text)}
   border-color:var(--setup-accent);
   color:var(--setup-accent-ink);
 }
+/* step 4 only: Copy stays inert (still 44px, still focusable) until the
+   generator has a real config entry to copy */
+.setup-page .code button[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.setup-page .code button[aria-disabled="true"]:hover{background:transparent}
 
 /* inline code + the config inputs */
 .setup-page code.i{background:rgba(255,255,255,.06);color:var(--setup-accent)}
