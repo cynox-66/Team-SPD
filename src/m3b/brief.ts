@@ -15,6 +15,8 @@ export interface BriefOptions {
   flipIds?: ReadonlySet<string>;
   /** Maximum number of VERIFY FIRST entries to display (default: 2). */
   maxVerifyFirst?: number;
+  /** Max suggestion lines in the TEST NEXT block (default 4). */
+  maxTestNext?: number;
 }
 
 const LABEL_BLOCKS: ReadonlyArray<{ label: RiskLabel; heading: string }> = [
@@ -129,6 +131,65 @@ function formatServicePath(
     nodes.push(edge ? cleanText(edge.consumer_id) : cleanText(edgeId));
   }
   return nodes.join(' > ');
+}
+
+
+const TEST_HINT: Record<string, string> = {
+  API: "contract test: call the consumer against the changed API and check how it handles the new request and response",
+  Data: "check that the consumer can still read the changed data (fields, types, format)",
+  Event: "replay old and new message versions and check the consumer still accepts or safely rejects them",
+  Auth: "check that the tokens and permissions still work for the consumer",
+};
+
+function edgeDesc(edge: DependencyRow): string {
+  return `${cleanText(edge.edge_id)} (${cleanText(edge.consumer_id)} consumes ${cleanText(edge.provider_id)}, ${cleanText(edge.contract_type)}, ${cleanText(edge.strength)}/${cleanText(edge.evidence)})`;
+}
+
+/**
+ * TEST NEXT suggestions, built only from the edges on the result paths and their
+ * contract types. No test or file names are known, so none are invented.
+ */
+function buildTestNextLines(
+  result: EngineResult,
+  edgeById: ReadonlyMap<string, DependencyRow>,
+  max: number
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const firstHops = new Map<string, number>();
+  for (const a of result.affected) {
+    const first = a.path_edges[0];
+    if (first) firstHops.set(first, (firstHops.get(first) ?? 0) + 1);
+  }
+  const ordered = [...firstHops.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+  for (const [edgeId, n] of ordered) {
+    const edge = edgeById.get(edgeId);
+    if (!edge || seen.has(edgeId)) continue;
+    seen.add(edgeId);
+    const hint = TEST_HINT[edge.contract_type] ?? 'check the consumer against the changed contract';
+    out.push(`- First hop ${edgeDesc(edge)}, reaches ${n} listed service${n === 1 ? '' : 's'}: ${hint}.`);
+  }
+  const unsure = new Map<string, number>();
+  for (const a of result.affected) {
+    if (a.label !== 'Uncertain' || !a.limiting_edge) continue;
+    unsure.set(a.limiting_edge, (unsure.get(a.limiting_edge) ?? 0) + 1);
+  }
+  const unsureOrdered = [...unsure.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+  for (const [edgeId] of unsureOrdered) {
+    const edge = edgeById.get(edgeId);
+    if (!edge || seen.has(edgeId)) continue;
+    seen.add(edgeId);
+    out.push(`- Uncertain link ${edgeDesc(edge)}: ask its owner to confirm the link exists. If it does, ${TEST_HINT[edge.contract_type] ?? 'check the consumer'}.`);
+  }
+  if (out.length === 0) return [];
+  const shown = out.slice(0, Math.max(0, max));
+  const more = out.length - shown.length;
+  const lines = [
+    'TEST NEXT (suggestions from the contract types in the table; no test or file names are known, and passing a check does not show a change is safe):',
+    ...shown,
+  ];
+  if (more > 0) lines.push(`- ${more} more link${more === 1 ? '' : 's'} not shown.`);
+  return lines;
 }
 
 function formatChangeContractPhrase(changeType: string): string {
@@ -292,6 +353,12 @@ function buildBriefImpl(
   if (verifyLines.length > 0) {
     lines.push('');
     lines.push(...verifyLines);
+  }
+
+  const testNext = buildTestNextLines(result, edgeById, options.maxTestNext ?? 4);
+  if (testNext.length > 0) {
+    lines.push('');
+    lines.push(...testNext);
   }
 
   const contractPhrase = formatChangeContractPhrase(changeType);
