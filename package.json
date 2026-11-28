@@ -20,7 +20,8 @@
     "serve": "node dist/src/server/cli.js",
     "scan": "node dist/src/code/cli.js scan",
     "code:reach": "node dist/src/code/cli.js reach",
-    "code:overview": "node dist/src/code/cli.js overview"
+    "code:overview": "node dist/src/code/cli.js overview",
+    "build:plugin": "node scripts/build-plugin.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

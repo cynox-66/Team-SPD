@@ -1,4 +1,44 @@
-# Faultline — Team SPD PS-04 ("Before It Breaks")
+# Faultline
+
+**See what a change could affect before you hand it to an AI.**
+
+Faultline is read-only. You give it a change. It shows what depends on the thing you are changing, the path to each affected part, how sure it is, and what to check first. It never runs your code and it does not predict outages.
+
+It has two maps, and they are kept separate:
+
+| Map | Question it answers | Built from |
+| --- | --- | --- |
+| Service map | "If I change this service, which other services could be affected?" | The supplied PS-04 dependency table (60 services) |
+| Codebase map | "If I change this file, which files import it?" | Static JS/TS imports in a folder or public GitHub repo |
+
+Service map results use three official labels: **High** (reached through a hard dependency), **Degraded** (reached through a soft dependency) and **Uncertain** (the evidence is incomplete, so check it first). They are simulated exposure under the stated rules, not probabilities and not outage predictions.
+
+## Quick start
+
+Try it without installing anything: <https://faultline-team-spd.vercel.app/app/>
+
+Add it to your AI coding tool. You need Node.js 20.19+ or 22.12+ and nothing else: the plugin ships prebuilt, so there is no `npm ci` and no build.
+
+```sh
+git clone --depth 1 https://github.com/cynox-66/Team-SPD.git faultline
+```
+
+| Tool | Command | Status |
+| --- | --- | --- |
+| Claude Code | `/plugin marketplace add ./faultline` then `/plugin install faultline@team-spd` | Installed and MCP connection checked with Claude Code 2.1.332. A model tool call was not run. |
+| Antigravity | `agy plugin validate --strict ./faultline/plugins/faultline` then `agy plugin install ./faultline/plugins/faultline` | Follows the documented plugin format. Not yet run in Antigravity. |
+| Codex | `codex mcp add faultline -- node "$PWD/faultline/plugins/faultline/dist/src/m4/cli.mjs"` | Config entry created with Codex 0.172.0. A live tool call was not run. |
+| Any MCP client | Run `node faultline/plugins/faultline/dist/src/m4/cli.mjs` as a stdio server | Smoke-tested from an empty folder: 6 tools listed, a change analysed, a folder scanned. |
+
+The plugin includes a short skill that tells the agent when to call each tool and how to word the results. A skill is only instructions. The tools come from the MCP server in the same plugin.
+
+To let the codebase tools scan a folder, set `FAULTLINE_ALLOWED_ROOTS` for the server to that folder. Without it only the service map tools work. Nothing is written to disk.
+
+### What you get back
+
+Ask your agent: "Analyse change CH009 and tell me what to test next." The brief lists affected services by label and path, a VERIFY FIRST list of uncertain links, a **TEST NEXT** list (for example, "replay old and new message versions and check the consumer still accepts or safely rejects them"), and a closing line that this is simulated exposure, not an outage prediction. TEST NEXT lines come from the contract types in the data. They are suggestions to check, and passing one does not show a change is safe.
+
+## Technical details
 
 Faultline is Team SPD's Innovedam 2026 entry for problem statement PS-04 ("Before It Breaks"). It has two separate read-only modes: **Service map**, which models change risk exposure across the supplied 60-service PS-04 dependency table, and **Codebase map**, which builds a static JS/TS file import graph (`faultline.codegraph/1`) using TypeScript 5.9.3 without running repository code. Every edge in Codebase map shows plain file-to-file imports and backwards change reach, never service risk labels or outage predictions. The same single-file web view works completely offline (`dist/web/index.html`) or served locally via `npm run serve` (`127.0.0.1`) to scan an allow-listed folder or public GitHub repository URL.
 
