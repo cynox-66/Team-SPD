@@ -194,3 +194,8 @@ body.setup-page{color:var(--setup-text)}
 /* Header legibility: opaque enough that scrolled content never shows through. */
 header.top{background:rgba(16,16,16,.96)}
 @media(min-width:601px) and (max-width:1087px){header.top{margin:12px 12px}}
+
+/* Accessibility (shared): the skip link appears when it has keyboard focus,
+   and smooth scrolling is turned off for reduced-motion users. */
+.sr:focus{left:12px;top:8px;z-index:20;background:var(--accent);color:var(--on-accent);padding:12px 18px;border-radius:999px;font-weight:700;text-decoration:none;min-height:44px;outline:2px solid var(--text);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

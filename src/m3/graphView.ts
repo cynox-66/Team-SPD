@@ -23,6 +23,7 @@ export class DependencyGraphView {
         if (!this.cy) return;
         this.cy.resize();
         this.cy.fit(undefined, 28);
+        this.centreScroller();
       });
       this.resizeObserver.observe(this.container);
     }
@@ -344,6 +345,14 @@ export class DependencyGraphView {
         y: this.container.clientHeight / 2,
       },
     });
+  }
+
+  /* Narrow screens scroll the canvas sideways: start centred so nodes are visible. */
+  private centreScroller(): void {
+    const stage = this.container.parentElement;
+    if (stage && stage.scrollWidth > stage.clientWidth + 1) {
+      stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
+    }
   }
 
   fit(): void {
