@@ -263,7 +263,7 @@ describe('hosted public scanner adapter', () => {
         creates += 1;
         const id = `share-${creates}-abcdefghij`;
         stored.set(id, input.graphJson);
-        return { id };
+        return { id, expiresAt: '2026-12-28T19:18:40.602Z' };
       },
       async get(id) {
         const payloadJson = stored.get(id);
@@ -287,6 +287,7 @@ describe('hosted public scanner adapter', () => {
     assert.equal(creates, 1);
     const id = String(scan.headers['x-faultline-share']);
     assert.match(id, /^[A-Za-z0-9_-]{10,64}$/);
+    assert.equal(scan.headers['x-faultline-share-expires'], '2026-12-28T19:18:40.602Z');
     const got = await call(p, 'GET', `/api/share/${id}`, goodHeaders);
     assert.equal(got.status, 200);
     assert.equal(got.body, scan.body);

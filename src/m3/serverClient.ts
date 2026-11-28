@@ -25,7 +25,7 @@ export interface ValidatedServerEnvelope {
 }
 
 export type ServerScanOutcome =
-  | ({ ok: true; shareId?: string } & ValidatedServerEnvelope)
+  | ({ ok: true; shareId?: string; shareExpiresAt?: string } & ValidatedServerEnvelope)
   | { ok: false; message: string };
 
 const SHARE_ID_RE = /^[A-Za-z0-9_-]{10,64}$/;
@@ -226,6 +226,9 @@ async function postScanEndpoint(
     ok: true,
     ...checked.envelope,
     ...(hostedMode && sid && SHARE_ID_RE.test(sid) ? { shareId: sid } : {}),
+    ...(hostedMode && sid && SHARE_ID_RE.test(sid) && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(res.headers.get('x-faultline-share-expires') ?? '')
+      ? { shareExpiresAt: res.headers.get('x-faultline-share-expires') as string }
+      : {}),
   };
 }
 

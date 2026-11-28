@@ -61,7 +61,7 @@ export interface ShareBackend {
     ref: string;
     commitSha: string | null;
     graphJson: string;
-  }): Promise<{ id: string } | null>;
+  }): Promise<{ id: string; expiresAt?: string } | null>;
   get(id: string): Promise<{ payloadJson: string; repo: string; expiresAt: string } | null>;
   checkRead(clientKey: string): Promise<RateDecision>;
 }
@@ -628,7 +628,14 @@ export function createHostedHandler(
             commitSha: typeof commit === 'string' && /^[0-9a-f]{40}$/.test(commit) ? commit : null,
             graphJson: json,
           });
-          if (made && /^[A-Za-z0-9_-]{10,64}$/.test(made.id)) shareHeaders = { 'X-Faultline-Share': made.id };
+          if (made && /^[A-Za-z0-9_-]{10,64}$/.test(made.id)) {
+            shareHeaders = { 'X-Faultline-Share': made.id };
+            // Expiry comes from the saved row, never computed here. Cache hits keep their original expiry.
+            const exp = made.expiresAt;
+            if (typeof exp === 'string' && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(exp) && Number.isFinite(Date.parse(exp))) {
+              shareHeaders['X-Faultline-Share-Expires'] = exp;
+            }
+          }
         } catch {
           // A failed save never fails the scan; the result simply has no share link.
         }

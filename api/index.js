@@ -47,7 +47,10 @@ if (env.DATABASE_URL && env.FAULTLINE_IP_SALT && shareMode !== 'off') {
         graphJson: input.graphJson,
         scannerVersion: '0.1.0',
       });
-      return r.status === 'too_large' ? null : { id: r.id };
+      if (r.status === 'too_large') return null;
+      // Read the saved row back so the response carries its real expiry (a cache hit keeps the original).
+      const saved = await store.getShare(await sqlFn(), r.id);
+      return { id: r.id, ...(saved ? { expiresAt: saved.expiresAt } : {}) };
     },
     async get(id) {
       const store = await import('../dist/src/server/store.js');
