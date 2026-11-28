@@ -174,6 +174,12 @@ export function createBuiltInCodeSession(
   };
 }
 
+export const INCOMPLETE_SCAN_PREFIX = 'INCOMPLETE SCAN: ';
+
+export function hasIncompleteScanNotice(graph: CodeGraph): boolean {
+  return graph.warnings.some((w) => w.startsWith(INCOMPLETE_SCAN_PREFIX));
+}
+
 export function createUploadedCodeSession(
   graph: CodeGraph,
   fileName: string,
@@ -192,6 +198,23 @@ export function createUploadedCodeSession(
   };
 }
 
+export function createServerCodeSession(
+  graph: CodeGraph,
+  label: string,
+  loadedAt = new Date().toISOString()
+): CodeMapSession {
+  return {
+    kind: 'code',
+    id: graph.graph_id,
+    source: {
+      origin: 'server',
+      label,
+      loadedAt,
+    },
+    graph,
+  };
+}
+
 export function formatMapHeaderChip(
   session: MapSession,
   formatTime: (iso: string) => string = (iso) => {
@@ -203,10 +226,23 @@ export function formatMapHeaderChip(
     const isFixedSample =
       session.source.origin === 'built-in' &&
       session.graph.scanned_at === '1970-01-01T00:00:00.000Z';
+    const ref = session.graph.source.ref;
+    const commit = session.graph.source.commit;
+    let refPart = '';
+    if (ref && commit) {
+      const shortCommit = commit.slice(0, 7);
+      refPart = ref === commit || ref.startsWith(shortCommit)
+        ? ` | ${shortCommit}`
+        : ` | ${ref} (${shortCommit})`;
+    } else if (commit) {
+      refPart = ` | ${commit.slice(0, 7)}`;
+    } else if (ref) {
+      refPart = ` | ${ref}`;
+    }
     const scannedPart = isFixedSample
       ? 'Scanned (fixed sample date)'
       : `Scanned ${formatTime(session.graph.scanned_at)}`;
-    return `Map: ${session.source.label} | ${session.id} | ${scannedPart}`;
+    return `Map: ${session.source.label}${refPart} | ${session.id} | ${scannedPart}`;
   }
   return `Map: ${session.source.label} | ${session.id} | loaded ${formatTime(session.source.loadedAt)}`;
 }

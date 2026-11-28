@@ -16,6 +16,7 @@
     "snapshot": "node dist/src/m1/cli.js",
     "analyze": "node dist/src/m2/cli.js",
     "mcp": "node dist/src/m4/cli.js",
+    "serve": "node dist/src/server/cli.js",
     "scan": "node dist/src/code/cli.js scan",
     "code:reach": "node dist/src/code/cli.js reach",
     "code:overview": "node dist/src/code/cli.js overview"
