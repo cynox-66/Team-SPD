@@ -181,13 +181,13 @@ export function allowedHostsFromEnv(env: NodeJS.ProcessEnv): string[] {
 }
 
 /** Client key source for rate limiting. Documented platform headers only, never an arbitrary one. */
-export function clientAddress(req: IncomingMessage): string {
+export function clientAddress(req: IncomingMessage): string | null {
   const candidates = [header(req, 'x-vercel-forwarded-for'), header(req, 'x-real-ip')];
   for (const c of candidates) {
     const first = c?.split(',')[0]?.trim();
     if (first) return first.slice(0, 64);
   }
-  return 'unknown';
+  return null; // no trusted client address: callers must refuse, never share a bucket
 }
 
 /** Best-effort per-instance limiter. Not durable. Only usable when explicitly allowed. */
@@ -427,9 +427,14 @@ export function createHostedHandler(
       return;
     }
 
+    const client = clientAddress(req);
+    if (client === null) {
+      sendError(res, 403, 'NO_CLIENT_ADDRESS', 'Request could not be attributed to a client.');
+      return;
+    }
     let decision: RateDecision;
     try {
-      decision = await options.gate!.check(clientAddress(req));
+      decision = await options.gate!.check(client);
     } catch {
       decision = { ok: false };
     }
