@@ -32,3 +32,6 @@ A handle that is not in the table is not a team member. Do not do work for it; t
 - Unknown stays unknown. Do not invent file names, test names, labels, counts or organizer answers.
 - Small commits on a branch `<name>/<topic>`, pull request into `main`, Dev merges.
 - If unsure, ask your user one short question.
+
+## Pull requests
+Every major completed change ends with a pull request, not just a pushed branch. Push to the task branch, check whether it already has an open PR (update it if so, otherwise open one against the correct base branch). The PR needs a plain-English summary, the tests actually run, known gaps, and screenshots for UI changes. Never merge it yourself and never push directly to main. If authentication or permissions block opening the PR, say so clearly and give the exact GitHub compare link. A task is not finished without the PR link or that blocker.
