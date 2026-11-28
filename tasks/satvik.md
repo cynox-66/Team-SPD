@@ -1,6 +1,6 @@
 # Satvik Gupta (satvikgupta1902): Brief generator and MCP server
 
-Initial assignment from Dev. Dev may change it; the change is made in `docs/06-ownership.md`.
+Proposed assignment for Dev's review. Dev may change it; the change is made in `docs/06-ownership.md`.
 
 ## You own
 - M3b the brief generator (`docs/05`)
