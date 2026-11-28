@@ -2,7 +2,9 @@ import cytoscape, { type Core, type ElementDefinition } from 'cytoscape';
 import sampleCodeGraphData from '../../fixtures/code/sample.codegraph.json' with { type: 'json' };
 import {
   createBuiltInCodeSession,
+  createServerCodeSession,
   formatCodeExportText,
+  hasIncompleteScanNotice,
   type CodeMapSession,
 } from '../core/mapSession.js';
 import {
@@ -26,6 +28,8 @@ import {
   type CodeFocusGraph,
 } from './codeGraphModel.js';
 import { clearAndAppend, el } from './dom.js';
+import { CodeScanPanel } from './scanPanel.js';
+import type { CapabilitiesResult } from './serverClient.js';
 
 export type CodeLeftTab = 'files' | 'overview' | 'unresolved';
 
@@ -38,6 +42,10 @@ export interface CodeModeHostCallbacks {
   ) => Promise<void>;
   onAnnounce: (message: string) => void;
   onSessionChanged: () => void;
+  onTriggerLoadFile: () => void;
+  onShowError: (headline: string, lines: string[]) => void;
+  onClearError: () => void;
+  onDownloadText: (fileName: string, content: string, mimeType: string) => void;
 }
 
 const BUILT_IN_CODE_GRAPH = sampleCodeGraphData as unknown as CodeGraph;
@@ -90,6 +98,9 @@ export class CodebaseModeView {
   private includeTypeOnly = true;
   private nodeCap = 150;
   private coverageExpanded = true;
+  private serverNotices: string[] = [];
+  private serverIncomplete = false;
+  private readonly scanPanel: CodeScanPanel;
 
   private cy: Core | null = null;
   private resizeObserver: ResizeObserver | null = null;
@@ -118,6 +129,35 @@ export class CodebaseModeView {
       el('strong', {}, ['Codebase map: ']),
       CODE_DISCLAIMER_LINE,
     ]);
+    this.scanPanel = new CodeScanPanel({
+      onTriggerLoadFile: () => this.callbacks.onTriggerLoadFile(),
+      onScanComplete: (env, spec) => {
+        this.callbacks.onClearError();
+        const prevId = this.session.id;
+        const label =
+          spec.kind === 'github' ? `GitHub: ${spec.label}` : spec.label;
+        const nextSession = createServerCodeSession(env.graph, label);
+        this.mountSession(nextSession, env.notices, env.incomplete);
+        this.scanPanel.setSessionContext({
+          scannedAt: env.graph.scanned_at,
+          isServerSession: true,
+          unchanged: env.graph.graph_id === prevId,
+        });
+        this.callbacks.onAnnounce(
+          `Loaded codegraph ${env.graph.graph_id}: ${env.graph.stats.files} files, ${env.graph.stats.edges} edges.`
+        );
+      },
+      onScanError: (headline, lines) => this.callbacks.onShowError(headline, lines),
+      onAnnounce: (msg) => this.callbacks.onAnnounce(msg),
+      onDownloadGraph: () => {
+        const serialized = `${JSON.stringify(this.session.graph, null, 2)}\n`;
+        this.callbacks.onDownloadText(
+          `${this.session.id}.codegraph.json`,
+          serialized,
+          'application/json;charset=utf-8'
+        );
+      },
+    });
     this.alertsSlot = el('div', { className: 'code-alerts-slot' });
     this.coverageSlot = el('section', {
       className: 'code-coverage-slot',
@@ -195,6 +235,7 @@ export class CodebaseModeView {
       },
       [
         this.disclaimerSlot,
+        this.scanPanel.rootEl,
         this.alertsSlot,
         this.coverageSlot,
         this.emptySlot,
@@ -213,6 +254,10 @@ export class CodebaseModeView {
     }
   }
 
+  setCapabilities(cap: CapabilitiesResult): void {
+    this.scanPanel.setCapabilities(cap);
+  }
+
   getSession(): CodeMapSession {
     return this.session;
   }
@@ -224,9 +269,15 @@ export class CodebaseModeView {
     );
   }
 
-  mountSession(session: CodeMapSession): void {
+  mountSession(
+    session: CodeMapSession,
+    notices: string[] = [],
+    incomplete = false
+  ): void {
     this.destroyGraph();
     this.session = session;
+    this.serverNotices = [...notices];
+    this.serverIncomplete = incomplete;
     this.selectedFileId = this.pickDefaultFile(session.graph);
     this.searchQuery = '';
     this.depth = 2;
@@ -234,6 +285,10 @@ export class CodebaseModeView {
     this.includeTypeOnly = true;
     this.nodeCap = 150;
     this.coverageExpanded = true;
+    this.scanPanel.setSessionContext({
+      scannedAt: session.graph.scanned_at,
+      isServerSession: session.source.origin === 'server',
+    });
     this.render();
     this.callbacks.onSessionChanged();
   }
@@ -305,6 +360,23 @@ export class CodebaseModeView {
   private renderAlerts(): void {
     const graph = this.session.graph;
     const banners: HTMLElement[] = [];
+
+    if (this.serverIncomplete || hasIncompleteScanNotice(graph)) {
+      banners.push(
+        el(
+          'div',
+          {
+            id: 'code-incomplete-banner',
+            className: 'code-banner code-banner-warn',
+            attrs: { role: 'status' },
+          },
+          [
+            el('strong', {}, ['INCOMPLETE SCAN: ']),
+            'some files could not be read. Check the warnings in "What this scan understood" before relying on completeness.',
+          ]
+        )
+      );
+    }
 
     if (graph.stats.truncated) {
       banners.push(
@@ -410,6 +482,12 @@ export class CodebaseModeView {
             ? el('div', { className: 'code-cov-note' }, [
                 el('strong', {}, ['tsconfig errors: ']),
                 graph.config.tsconfig_errors.slice(0, 5).join(' | '),
+              ])
+            : null,
+          this.serverNotices.length > 0
+            ? el('div', { className: 'code-cov-note' }, [
+                el('strong', {}, ['Notices: ']),
+                this.serverNotices.join(' | '),
               ])
             : null,
           graph.warnings.length > 0

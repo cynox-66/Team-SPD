@@ -47,7 +47,9 @@ import { CodebaseModeView } from './codeMode.js';
 import { WorkbenchController, type RiskFilter, type WorkbenchState } from './controller.js';
 import { clearAndAppend, el } from './dom.js';
 import { DependencyGraphView } from './graphView.js';
+import { HelpDialog } from './helpDialog.js';
 import { checkFileSizeBeforeRead, parseAndValidateUploadedMap } from './mapLoader.js';
+import { detectServerCapabilities } from './serverClient.js';
 
 const CONTRACT_TYPES: ContractType[] = ['API', 'Data', 'Event', 'Auth'];
 
@@ -97,6 +99,8 @@ const briefPanelSlot = el('div', { className: 'secondary-panel' });
 const batchPanelSlot = el('div', { className: 'collapsible-slot' });
 const ownerPanelSlot = el('div', { className: 'collapsible-slot' });
 const manualCopySlot = el('div', { className: 'manual-copy-slot' });
+const helpDialogSlot = el('div', { className: 'help-dialog-slot' });
+const helpDialog = new HelpDialog(helpDialogSlot);
 const dropOverlay = el('div', {
   className: 'drop-overlay',
   attrs: { hidden: 'true', 'aria-hidden': 'true' },
@@ -142,12 +146,40 @@ const codeView = new CodebaseModeView({
       renderMapBar();
     }
   },
+  onTriggerLoadFile: () => {
+    mapInputFileEl?.click();
+  },
+  onShowError: (headline, lines) => {
+    mapLoadError = { headline, lines };
+    shouldFocusMapError = true;
+    renderMapError();
+  },
+  onClearError: () => {
+    mapLoadError = null;
+    renderMapError();
+  },
+  onDownloadText: (fileName, content, mimeType) => {
+    downloadTextFile(fileName, content, mimeType);
+  },
 });
 
 const graphView = new DependencyGraphView(graphCanvasEl, {
   onSelectService: (id) => controller.selectService(id),
   onSelectEdge: (edgeId) => controller.selectEdge(edgeId),
 });
+
+const helpLimitsBtn = el(
+  'button',
+  {
+    id: 'help-limits-btn',
+    className: 'btn btn-sm',
+    attrs: { type: 'button', 'aria-haspopup': 'dialog' },
+    on: {
+      click: () => helpDialog.open(helpLimitsBtn),
+    },
+  },
+  ['Help / limits']
+);
 
 const header = el('header', { className: 'app-header' }, [
   el('div', { className: 'brand-group' }, [
@@ -156,7 +188,7 @@ const header = el('header', { className: 'app-header' }, [
       'Read-only change planning workspace · PS-04',
     ]),
   ]),
-  headerMetaSlot,
+  el('div', { className: 'header-right' }, [headerMetaSlot, helpLimitsBtn]),
 ]);
 
 const graphToolbar = el('div', { className: 'graph-toolbar' }, [
@@ -276,6 +308,7 @@ appRoot.append(
   servicePanelWrapper,
   codeView.rootEl,
   manualCopySlot,
+  helpDialogSlot,
   footer,
   dropOverlay
 );
@@ -2128,3 +2161,6 @@ export function mountWorkbench(session: ServiceMapSession): void {
 
 setupDragAndDrop();
 mountWorkbench(activeSession);
+void detectServerCapabilities().then((cap) => {
+  codeView.setCapabilities(cap);
+});
