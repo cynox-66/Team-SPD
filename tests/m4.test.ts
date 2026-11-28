@@ -37,6 +37,96 @@ const ACCEPTED_CHANGE_TYPES = [
   'Schema incompatible',
 ] as const;
 
+/**
+ * Deliberate PR 1 tool list: `what_if_edge` was added alongside the two original tools.
+ * PR 2 will add codebase-map tools by extending this single constant.
+ */
+export const EXPECTED_MCP_TOOL_NAMES = [
+  'analyse_change',
+  'get_service_path',
+  'what_if_edge',
+] as const;
+
+const BASELINE_ANALYSE_CHANGE_PROPERTIES = {
+  change_id: {
+    description: 'Practice change ID from the workbook, e.g. CH009',
+    type: 'string',
+  },
+  component_id: {
+    description: 'Changed service ID for an unseen change, e.g. S006',
+    type: 'string',
+  },
+  change_type: {
+    description:
+      'Change type, e.g. "Unavailable", "Event incompatible", "Schema incompatible"',
+    type: 'string',
+  },
+  urgency: {
+    description: 'Optional urgency label',
+    type: 'string',
+  },
+  schema_incompatible_first_hop_types: {
+    description:
+      'First-hop contract types for Schema incompatible (default: ["Data"])',
+    type: 'array',
+    items: {
+      type: 'string',
+      enum: ['API', 'Data', 'Event', 'Auth'],
+    },
+  },
+  label_order: {
+    description: 'Ranking order assumption (default: "High>Degraded>Uncertain")',
+    type: 'string',
+    enum: ['High>Degraded>Uncertain', 'High>Uncertain>Degraded'],
+  },
+  root_listed_in_affected: {
+    description: 'Whether to include the root service in affected (default: false)',
+    type: 'boolean',
+  },
+  include_verify_first: {
+    description: 'Whether to include verify_first ranking (default: true)',
+    type: 'boolean',
+  },
+};
+
+const BASELINE_GET_SERVICE_PATH_SCHEMA = {
+  type: 'object',
+  properties: {
+    service_id: {
+      type: 'string',
+      description: 'Target service ID to inspect, e.g. S057',
+    },
+    change_id: {
+      description: 'Practice change ID from the workbook, e.g. CH009 (defaults to CH009)',
+      type: 'string',
+    },
+    component_id: {
+      description: 'Changed service ID for an unseen change, e.g. S006',
+      type: 'string',
+    },
+    change_type: {
+      description: 'Change type for an unseen change, e.g. "Unavailable"',
+      type: 'string',
+    },
+    schema_incompatible_first_hop_types: {
+      type: 'array',
+      items: {
+        type: 'string',
+        enum: ['API', 'Data', 'Event', 'Auth'],
+      },
+    },
+    label_order: {
+      type: 'string',
+      enum: ['High>Degraded>Uncertain', 'High>Uncertain>Degraded'],
+    },
+    root_listed_in_affected: {
+      type: 'boolean',
+    },
+  },
+  required: ['service_id'],
+  $schema: 'http://json-schema.org/draft-07/schema#',
+};
+
 function loadSnapshot(): Snapshot {
   return JSON.parse(fs.readFileSync(snapshotPath, 'utf8')) as Snapshot;
 }
@@ -217,7 +307,7 @@ describe('M4 hardened read-only MCP server (T9, T11, T12)', () => {
           const tools = await client.listTools();
           assert.deepEqual(
             tools.tools.map((t) => t.name).sort(),
-            ['analyse_change', 'get_service_path']
+            [...EXPECTED_MCP_TOOL_NAMES].sort()
           );
 
           const resources = await client.listResources();
@@ -595,10 +685,15 @@ describe('M4 hardened read-only MCP server (T9, T11, T12)', () => {
 
     try {
       const toolsRes = await client.listTools();
-      assert.equal(toolsRes.tools.length, 2);
+      assert.deepEqual(
+        toolsRes.tools.map((t) => t.name).sort(),
+        [...EXPECTED_MCP_TOOL_NAMES].sort()
+      );
       for (const tool of toolsRes.tools) {
         assert.equal(tool.annotations?.readOnlyHint, true);
         assert.equal(tool.annotations?.destructiveHint, false);
+        assert.equal(tool.annotations?.idempotentHint, true);
+        assert.equal(tool.annotations?.openWorldHint, false);
       }
 
       await client.callTool({ name: 'analyse_change', arguments: { change_id: 'CH009' } });
@@ -606,13 +701,17 @@ describe('M4 hardened read-only MCP server (T9, T11, T12)', () => {
         name: 'get_service_path',
         arguments: { service_id: 'S057', change_id: 'CH009' },
       });
+      await client.callTool({
+        name: 'what_if_edge',
+        arguments: { change_id: 'CH009', edge_id: 'L097', assume: 'confirm-as-hard' },
+      });
     } finally {
       await Promise.all([client.close(), server.close()]);
     }
 
     assert.equal(sha256File(snapshotPath), beforeHash);
 
-    const runtimeFiles = ['handlers.ts', 'server.ts', 'cli.ts'].map((f) =>
+    const runtimeFiles = ['handlers.ts', 'server.ts', 'cli.ts', 'whatifTool.ts'].map((f) =>
       path.join(repoRoot, 'src/m4', f)
     );
     const forbiddenPatterns = [
@@ -655,6 +754,67 @@ describe('M4 hardened read-only MCP server (T9, T11, T12)', () => {
       assert.match(malformed.stderr, /Invalid snapshot/);
     } finally {
       fs.rmSync(malformedPath, { force: true });
+    }
+  });
+
+  it('11. Original tool inputSchemas match baseline lock except include_owner_plan; include_owner_plan & what_if_edge behave cleanly', async () => {
+    const snapshot = loadSnapshot();
+    const expectedCh009Brief = fs.readFileSync(
+      path.join(repoRoot, 'fixtures/ch009.brief.txt'),
+      'utf8'
+    );
+    const { server, client } = await createConnectedClient(snapshot);
+
+    try {
+      const toolsRes = await client.listTools();
+      const analyseTool = toolsRes.tools.find((t) => t.name === 'analyse_change');
+      const pathTool = toolsRes.tools.find((t) => t.name === 'get_service_path');
+      const whatIfTool = toolsRes.tools.find((t) => t.name === 'what_if_edge');
+      assert.ok(analyseTool && pathTool && whatIfTool);
+
+      assert.deepEqual(pathTool.inputSchema, BASELINE_GET_SERVICE_PATH_SCHEMA);
+
+      const analyseProps = { ...(analyseTool.inputSchema.properties as Record<string, unknown>) };
+      assert.ok('include_owner_plan' in analyseProps);
+      assert.equal(
+        (analyseProps.include_owner_plan as { type?: string }).type,
+        'boolean'
+      );
+      delete analyseProps.include_owner_plan;
+      assert.deepEqual(analyseProps, BASELINE_ANALYSE_CHANGE_PROPERTIES);
+
+      // Default include_owner_plan=false/unset is byte-identical to CH009 fixture
+      const defaultRes = await client.callTool({
+        name: 'analyse_change',
+        arguments: { change_id: 'CH009', include_owner_plan: false },
+      });
+      assert.equal(getFirstText(defaultRes), expectedCh009Brief);
+
+      // include_owner_plan=true appends OWNER CHECKS section after a blank line
+      const withOwnerRes = await client.callTool({
+        name: 'analyse_change',
+        arguments: { change_id: 'CH009', include_owner_plan: true },
+      });
+      const ownerText = getFirstText(withOwnerRes);
+      assert.ok(ownerText.startsWith(expectedCh009Brief + '\nOWNER CHECKS for CH009'));
+      assert.deepEqual(withOwnerRes.structuredContent, defaultRes.structuredContent);
+
+      // what_if_edge valid and error paths
+      const wifOk = await client.callTool({
+        name: 'what_if_edge',
+        arguments: { change_id: 'CH009', edge_id: 'L097', assume: 'confirm-as-hard' },
+      });
+      assert.notEqual(wifOk.isError, true);
+      assert.ok(getFirstText(wifOk).startsWith('HYPOTHETICAL: the map is unchanged.'));
+
+      const wifErr = await client.callTool({
+        name: 'what_if_edge',
+        arguments: { change_id: 'CH009', edge_id: 'L008', assume: 'confirm' },
+      });
+      assert.equal(wifErr.isError, true);
+      assert.match(getFirstText(wifErr), /already established/);
+    } finally {
+      await Promise.all([client.close(), server.close()]);
     }
   });
 });

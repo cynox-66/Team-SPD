@@ -58,6 +58,12 @@ export class DependencyGraphView {
   private mountGraph(graph: GraphModel, result: EngineResult): void {
     this.destroy();
 
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const transitionMs = prefersReducedMotion ? 0 : 150;
+
     const elements: ElementDefinition[] = [
       ...graph.nodes.map((n) => ({
         data: {
@@ -121,7 +127,7 @@ export class DependencyGraphView {
             'border-width': 1.5,
             'padding': '6px',
             'transition-property': 'opacity, border-width',
-            'transition-duration': 150,
+            'transition-duration': transitionMs,
           },
         },
         {
@@ -182,7 +188,7 @@ export class DependencyGraphView {
             'text-background-padding': '2px',
             'text-rotation': 'none',
             'transition-property': 'opacity, width, line-color',
-            'transition-duration': 150,
+            'transition-duration': transitionMs,
           },
         },
         {

@@ -8,11 +8,19 @@
 
 Settled by the pack, so do not ask: PS-04 has no ranking requirement. The book allows a local or hosted prototype with setup instructions.
 
+If organizer answers arrive: whether engine defaults change is Dev's decision. Known effect from earlier analysis (re-verified in `tests/m2.test.ts` T7): R2 moves empty results between 19 and 23 (22 under the default `Data` setting); R5 affects 4 practice changes (`CH009`, `CH011`, `CH013`, `CH027`) and 14 service labels.
+
 ## Unverified (do not state as fact)
-- Whether MCP Apps work on every Antigravity account and plan, and on a jury machine. The 2.34.0 release note names paid consumer plans for a new model and is silent on MCP Apps. Admins can restrict plugins.
-- Whether a custom panel can run in the Antigravity IDE.
-- Event schedule and prize figures (from Dev, not organizer documents).
-- Any token saving from our brief.
+- **Strict snapshot validation scope**: Shared strict snapshot validation (`src/m1/snapshotValidate.ts`) was added across the MCP server, M2 CLI, and browser Load map screen (checking size/row limits, finite numbers, unknown/prototype key stripping, and M1 sheet/referential rules). It verifies structural and referential integrity against the contract; it cannot verify whether a custom snapshot's dependencies reflect a real production system.
+- **Antigravity host and viewer check**: On Dev's machine (Antigravity App 2.32.1), both original MCP tools (`analyse_change` and `get_service_path`) worked from the global MCP config and the MCP App side panel did not render. Dev opened the standalone browser view over local HTTP and it passed. Still unverified: whether the MCP App panel renders in Antigravity App 2.34.0 or later (or under any account/admin policy), real OS clipboard behavior outside headless tests, and opening `dist/web/index.html` directly from the `file://` filesystem on another machine.
+- **IDE panel**: Whether a custom panel can run in the Antigravity IDE.
+- **Event schedule & submission**: Deadline (Dev's personal schedule notes 9 AM Sunday 29 Nov; unconfirmed by organizers), submission route, and whether organizers can access a private GitHub repository (`cynox-66/Team-SPD`).
+- **Token savings**: Any token saving from our brief is unmeasured and not claimed.
+- **AI disclosure requirement**: `docs/09-demo-and-submission.md` lists third-party libraries as the challenge-book requirement and AI disclosure in the team checklist; whether organizers require AI-use disclosure is unconfirmed.
+
+## Deferred, not forgotten
+- Optional telemetry panel (nothing started, no owner).
+- IDE extension (nothing started, no owner).
 
 ## Answers received
 (none yet; add a dated line here when an answer arrives, with who gave it)
