@@ -6,8 +6,11 @@ import {
   createBuiltInServiceSession,
   formatExportTextWithMap,
   formatMapHeaderChip,
+  type MapKind,
+  type MapSession,
   type ServiceMapSession,
 } from '../core/mapSession.js';
+import { CODE_DISCLAIMER_LINE } from '../code/analyze.js';
 import type {
   ComponentRow,
   ContractType,
@@ -34,6 +37,13 @@ import {
 import { generateBrief } from '../m3b/brief.js';
 import { buildOwnerPlan, formatOwnerPlan } from '../m3b/ownerPlan.js';
 import { formatBriefForCopy, type BuiltInReference } from './briefAdapter.js';
+import {
+  checkCodeFileSizeBeforeRead,
+  createOfferMapSwitchState,
+  parseAndValidateUploadedCodeGraph,
+  type OfferMapSwitchState,
+} from './codeGraphModel.js';
+import { CodebaseModeView } from './codeMode.js';
 import { WorkbenchController, type RiskFilter, type WorkbenchState } from './controller.js';
 import { clearAndAppend, el } from './dom.js';
 import { DependencyGraphView } from './graphView.js';
@@ -58,6 +68,7 @@ const mapBarSlot = el('section', {
   className: 'map-bar',
   attrs: { 'aria-label': 'Map source and workspace mode' },
 });
+const mapSwitchSlot = el('div', { className: 'map-switch-slot' });
 const mapErrorSlot = el('div', { className: 'map-error-slot' });
 const liveAnnouncementSlot = el('div', {
   className: 'sr-only',
@@ -92,7 +103,9 @@ const dropOverlay = el('div', {
 }, ['Drop one .json snapshot file to load it in your browser']);
 
 // Session-scoped runtime state (replaced atomically by mountWorkbench).
+let activeMode: MapKind = 'service';
 let activeSession: ServiceMapSession = createBuiltInServiceSession(BUILT_IN_SNAPSHOT);
+let pendingSwitchBanner: OfferMapSwitchState | null = null;
 let controller!: WorkbenchController;
 let unsubscribeController: (() => void) | null = null;
 let componentMap = new Map<string, ComponentRow>();
@@ -116,6 +129,20 @@ let batchStatusNote = '';
 let batchCopyFormat: BatchFormat = 'csv';
 
 let manualCopyState: { label: string; text: string; returnFocusTo?: HTMLElement } | null = null;
+
+const codeView = new CodebaseModeView({
+  onCopyText: (text, button, restoreLabel, description) =>
+    copyText(text, button, restoreLabel, description),
+  onAnnounce: (msg) => {
+    liveAnnouncementSlot.textContent = msg;
+  },
+  onSessionChanged: () => {
+    if (activeMode === 'code') {
+      renderHeaderMeta(controller.getState());
+      renderMapBar();
+    }
+  },
+});
 
 const graphView = new DependencyGraphView(graphCanvasEl, {
   onSelectService: (id) => controller.selectService(id),
@@ -193,7 +220,7 @@ const graphLegend = el('div', { className: 'graph-legend' }, [
   el('span', { className: 'legend-item' }, ['Thick border = direct hop 1']),
 ]);
 
-const mainWorkbench = el('main', { className: 'workbench-grid', id: 'service-map-panel' }, [
+const mainWorkbench = el('main', { className: 'workbench-grid' }, [
   el('section', { className: 'pane', attrs: { 'aria-label': 'Affected services' } }, [
     el('div', { className: 'pane-header' }, [el('h2', {}, ['Affected services'])]),
     servicesFilterSlot,
@@ -226,26 +253,28 @@ const extraToolsSection = el('section', {
   attrs: { 'aria-label': 'Batch analysis and owner contract checks' },
 }, [batchPanelSlot, ownerPanelSlot]);
 
-const footer = el('footer', { className: 'app-footer' }, [
-  el('span', {}, [
-    'Rule R6 boundary: Outputs are simulated risk exposure from the supplied dependency table, not real outage predictions.',
-  ]),
-  el('span', {}, [
-    'Dataset-only analysis (no source code, files, or tests inspected). Evidence text is rendered strictly as plain text.',
-  ]),
-]);
+const servicePanelWrapper = el(
+  'div',
+  {
+    id: 'service-map-panel',
+    attrs: {
+      role: 'tabpanel',
+      'aria-labelledby': 'tab-service-map',
+    },
+  },
+  [controlBar, errorSlot, overviewStrip, mainWorkbench, secondarySection, extraToolsSection]
+);
+
+const footer = el('footer', { className: 'app-footer' });
 
 appRoot.append(
   header,
   mapBarSlot,
+  mapSwitchSlot,
   mapErrorSlot,
   liveAnnouncementSlot,
-  controlBar,
-  errorSlot,
-  overviewStrip,
-  mainWorkbench,
-  secondarySection,
-  extraToolsSection,
+  servicePanelWrapper,
+  codeView.rootEl,
   manualCopySlot,
   footer,
   dropOverlay
@@ -387,7 +416,179 @@ async function copyText(
   }
 }
 
+function getActiveSession(): MapSession {
+  return activeMode === 'code' ? codeView.getSession() : activeSession;
+}
+
+function renderFooter(): void {
+  if (activeMode === 'code') {
+    clearAndAppend(footer, [
+      el('span', {}, [CODE_DISCLAIMER_LINE]),
+      el('span', {}, [
+        'Files are read in your browser and never uploaded. All paths and specifiers are rendered as plain text.',
+      ]),
+    ]);
+    return;
+  }
+
+  clearAndAppend(footer, [
+    el('span', {}, [
+      'Rule R6 boundary: Outputs are simulated risk exposure from the supplied dependency table, not real outage predictions.',
+    ]),
+    el('span', {}, [
+      'Dataset-only analysis (no source code, files, or tests inspected). Evidence text is rendered strictly as plain text.',
+    ]),
+  ]);
+}
+
+function renderMapSwitchBanner(): void {
+  if (!pendingSwitchBanner) {
+    clearAndAppend(mapSwitchSlot, []);
+    return;
+  }
+
+  const bannerState = pendingSwitchBanner;
+  clearAndAppend(mapSwitchSlot, [
+    el(
+      'div',
+      {
+        id: 'map-switch-banner',
+        className: 'map-switch-banner',
+        attrs: { role: 'status' },
+      },
+      [
+        el('span', {}, [bannerState.message]),
+        el('div', { className: 'map-switch-actions' }, [
+          el(
+            'button',
+            {
+              id: 'map-switch-accept-btn',
+              className: 'btn btn-primary btn-sm',
+              attrs: { type: 'button' },
+              on: {
+                click: () => {
+                  const target = bannerState.incoming;
+                  pendingSwitchBanner = null;
+                  renderMapSwitchBanner();
+                  mapLoadError = null;
+                  if (target.kind === 'code') {
+                    codeView.mountSession(target);
+                    setActiveMode('code');
+                  } else {
+                    mountWorkbench(target);
+                    setActiveMode('service');
+                  }
+                  liveAnnouncementSlot.textContent = `Switched to map ${target.id} (${target.source.label}).`;
+                },
+              },
+            },
+            ['Switch']
+          ),
+          el(
+            'button',
+            {
+              id: 'map-switch-dismiss-btn',
+              className: 'btn btn-sm',
+              attrs: { type: 'button' },
+              on: {
+                click: () => {
+                  pendingSwitchBanner = null;
+                  renderMapSwitchBanner();
+                },
+              },
+            },
+            ['Dismiss']
+          ),
+        ]),
+      ]
+    ),
+  ]);
+}
+
+/**
+ * Shared non-intrusive switch banner hook for external map sources (e.g. MCP host / server in PR 3).
+ * Never silently replaces the map the user is currently viewing.
+ */
+export function offerMapSwitch(session: MapSession): void {
+  pendingSwitchBanner = createOfferMapSwitchState(session, getActiveSession());
+  renderMapSwitchBanner();
+}
+
+function setActiveMode(mode: MapKind): void {
+  if (activeMode === mode) return;
+  activeMode = mode;
+  mapLoadError = null;
+  renderMapError();
+
+  if (mode === 'code') {
+    servicePanelWrapper.setAttribute('hidden', 'true');
+    codeView.setVisible(true);
+    dropOverlay.textContent = 'Drop one codegraph.json file to load it in your browser';
+  } else {
+    codeView.setVisible(false);
+    servicePanelWrapper.removeAttribute('hidden');
+    dropOverlay.textContent = 'Drop one .json snapshot file to load it in your browser';
+    graphView.fit();
+  }
+
+  renderHeaderMeta(controller.getState());
+  renderMapBar();
+  renderFooter();
+  liveAnnouncementSlot.textContent =
+    mode === 'code' ? 'Switched to Codebase map.' : 'Switched to Service map.';
+}
+
 async function handleMapFile(file: File): Promise<void> {
+  if (activeMode === 'code') {
+    const sizeErr = checkCodeFileSizeBeforeRead(file.name, file.size);
+    if (sizeErr) {
+      mapLoadError = {
+        headline: 'Codegraph file could not be loaded.',
+        lines: [sizeErr],
+      };
+      shouldFocusMapError = true;
+      renderMapError();
+      return;
+    }
+
+    isLoadingMap = true;
+    renderMapBar();
+
+    try {
+      const text = await file.text();
+      const outcome = parseAndValidateUploadedCodeGraph(file.name, file.size, text);
+      if (!outcome.ok) {
+        mapLoadError = {
+          headline: outcome.headline,
+          lines: outcome.lines,
+        };
+        shouldFocusMapError = true;
+        isLoadingMap = false;
+        renderMapBar();
+        renderMapError();
+        return;
+      }
+
+      mapLoadError = null;
+      isLoadingMap = false;
+      codeView.mountSession(outcome.session);
+      renderHeaderMeta(controller.getState());
+      renderMapBar();
+      renderMapError();
+      liveAnnouncementSlot.textContent = `Loaded codegraph ${outcome.session.id}: ${outcome.session.graph.stats.files} files, ${outcome.session.graph.stats.edges} edges, ${outcome.session.graph.stats.unresolved} unresolved.`;
+    } catch (err: unknown) {
+      mapLoadError = {
+        headline: `Failed to read "${file.name}".`,
+        lines: [err instanceof Error ? err.message : String(err)],
+      };
+      shouldFocusMapError = true;
+      isLoadingMap = false;
+      renderMapBar();
+      renderMapError();
+    }
+    return;
+  }
+
   const sizeErr = checkFileSizeBeforeRead(file.name, file.size);
   if (sizeErr) {
     mapLoadError = {
@@ -476,6 +677,24 @@ function setupDragAndDrop(): void {
 }
 
 function renderHeaderMeta(state: WorkbenchState): void {
+  if (activeMode === 'code') {
+    const codeSession = codeView.getSession();
+    const g = codeSession.graph;
+    const pills = [
+      el('span', { className: 'meta-pill map-chip' }, [
+        formatMapHeaderChip(codeSession),
+      ]),
+      el('span', { className: 'meta-pill tabular' }, [
+        `${g.stats.files} files · ${g.stats.edges} edges · ${g.stats.unresolved} unresolved`,
+      ]),
+    ];
+    if (g.stats.truncated) {
+      pills.push(el('span', { className: 'meta-pill meta-pill-warn' }, ['TRUNCATED']));
+    }
+    clearAndAppend(headerMetaSlot, pills);
+    return;
+  }
+
   const snap = activeSession.snapshot;
   const pills = [
     el('span', { className: 'meta-pill map-chip' }, [
@@ -494,6 +713,8 @@ function renderHeaderMeta(state: WorkbenchState): void {
 }
 
 function renderMapBar(): void {
+  const isCode = activeMode === 'code';
+
   const serviceTab = el(
     'button',
     {
@@ -502,9 +723,12 @@ function renderMapBar(): void {
       attrs: {
         type: 'button',
         role: 'tab',
-        'aria-selected': 'true',
+        'aria-selected': String(!isCode),
         'aria-controls': 'service-map-panel',
-        tabindex: '0',
+        tabindex: isCode ? '-1' : '0',
+      },
+      on: {
+        click: () => setActiveMode('service'),
       },
     },
     ['Service map']
@@ -514,19 +738,19 @@ function renderMapBar(): void {
     'button',
     {
       id: 'tab-codebase-map',
-      className: 'mode-tab mode-tab-disabled',
+      className: 'mode-tab',
       attrs: {
         type: 'button',
         role: 'tab',
-        'aria-selected': 'false',
-        'aria-disabled': 'true',
-        tabindex: '-1',
+        'aria-selected': String(isCode),
+        'aria-controls': 'codebase-map-panel',
+        tabindex: isCode ? '0' : '-1',
       },
       on: {
-        click: (ev) => ev.preventDefault(),
+        click: () => setActiveMode('code'),
       },
     },
-    ['Codebase map (next update)']
+    ['Codebase map']
   );
 
   const tabList = el(
@@ -537,13 +761,22 @@ function renderMapBar(): void {
       on: {
         keydown: (ev) => {
           const ke = ev as KeyboardEvent;
-          if (ke.key === 'ArrowRight' || ke.key === 'ArrowLeft' || ke.key === 'Home' || ke.key === 'End') {
+          if (ke.key === 'ArrowRight' || ke.key === 'ArrowLeft') {
             ke.preventDefault();
-            if (document.activeElement === serviceTab) {
-              codeTab.focus();
-            } else {
-              serviceTab.focus();
-            }
+            const nextMode: MapKind = activeMode === 'service' ? 'code' : 'service';
+            setActiveMode(nextMode);
+            (nextMode === 'code'
+              ? document.getElementById('tab-codebase-map')
+              : document.getElementById('tab-service-map')
+            )?.focus();
+          } else if (ke.key === 'Home') {
+            ke.preventDefault();
+            setActiveMode('service');
+            document.getElementById('tab-service-map')?.focus();
+          } else if (ke.key === 'End') {
+            ke.preventDefault();
+            setActiveMode('code');
+            document.getElementById('tab-codebase-map')?.focus();
           }
         },
       },
@@ -557,7 +790,7 @@ function renderMapBar(): void {
     attrs: {
       type: 'file',
       accept: '.json,application/json',
-      'aria-label': 'Choose snapshot JSON file',
+      'aria-label': isCode ? 'Choose codegraph JSON file' : 'Choose snapshot JSON file',
     },
     on: {
       change: () => {
@@ -570,6 +803,14 @@ function renderMapBar(): void {
     },
   });
   mapInputFileEl = fileInput;
+
+  const loadLabel = isCode
+    ? isLoadingMap
+      ? 'Loading codegraph…'
+      : 'Load codegraph.json'
+    : isLoadingMap
+      ? 'Loading map…'
+      : 'Load map (.json)';
 
   const loadBtn = el(
     'button',
@@ -584,12 +825,13 @@ function renderMapBar(): void {
         click: () => mapInputFileEl?.click(),
       },
     },
-    [isLoadingMap ? 'Loading map…' : 'Load map (.json)']
+    [loadLabel]
   );
   loadMapButtonEl = loadBtn;
 
+  const currentSession = getActiveSession();
   const resetBtn =
-    activeSession.source.origin !== 'built-in'
+    currentSession.source.origin !== 'built-in'
       ? el(
           'button',
           {
@@ -599,30 +841,29 @@ function renderMapBar(): void {
             on: {
               click: () => {
                 mapLoadError = null;
-                mapWarnings = [];
-                mountWorkbench(createBuiltInServiceSession(BUILT_IN_SNAPSHOT));
-                liveAnnouncementSlot.textContent = `Reset to built-in practice map ${BUILT_IN_SNAPSHOT.snapshot_id}.`;
+                if (activeMode === 'code') {
+                  codeView.resetToSample();
+                } else {
+                  mapWarnings = [];
+                  mountWorkbench(createBuiltInServiceSession(BUILT_IN_SNAPSHOT));
+                  liveAnnouncementSlot.textContent = `Reset to built-in practice map ${BUILT_IN_SNAPSHOT.snapshot_id}.`;
+                }
               },
             },
           },
-          ['Reset to built-in map']
+          [isCode ? 'Reset to sample project' : 'Reset to built-in map']
         )
       : null;
 
   const warningPill =
-    mapWarnings.length > 0
+    !isCode && mapWarnings.length > 0
       ? el('span', { className: 'meta-pill meta-pill-warn' }, [
           mapWarnings.join(' · '),
         ])
       : null;
 
   clearAndAppend(mapBarSlot, [
-    el('div', { className: 'mode-group' }, [
-      tabList,
-      el('span', { className: 'mode-note' }, [
-        'Codebase maps arrive in the next update',
-      ]),
-    ]),
+    el('div', { className: 'mode-group' }, [tabList]),
     el('div', { className: 'map-actions' }, [
       fileInput,
       loadBtn,
@@ -1830,7 +2071,9 @@ function renderAll(state: WorkbenchState): void {
 
   renderHeaderMeta(state);
   renderMapBar();
+  renderMapSwitchBanner();
   renderMapError();
+  renderFooter();
   renderControlBar(state);
   renderError(state);
   renderOverview(state);
