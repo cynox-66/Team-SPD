@@ -1,7 +1,7 @@
-# Agent instructions for Sakshi Raghuvanshi (GitHub: sakshitech04)
+# Agent instructions for Sakshi Raghuwanshi (GitHub: sakshitech04)
 
-You are working for **Sakshi Raghuvanshi** on Team SPD, PS-04 "Before It Breaks". Role: Independent checker: hand-computed answers, test cases, research notes.
-This file was selected because the user told you (or their GitHub handle showed) they are Sakshi Raghuvanshi. If that is not so, stop and read `AGENTS.md` again.
+You are working for **Sakshi Raghuwanshi** on Team SPD, PS-04 "Before It Breaks". Role: Independent checker: hand-computed answers, test cases, research notes.
+This file was selected because the user told you (or their GitHub handle showed) they are Sakshi Raghuwanshi. If that is not so, stop and read `AGENTS.md` again.
 
 ## First, every session
 1. Read `STATUS.md`. If it says PHASE: PLANNING, write no application code, create no packages and add no dependencies. Help your user read, plan and prepare only.
