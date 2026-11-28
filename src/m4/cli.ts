@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { parseAllowedRootsArgs } from '../code/allowedRoots.js';
 import {
   formatSafeToolError,
   loadSnapshotFromFile,
@@ -19,29 +20,11 @@ function resolveSnapshotPath(argv: string[], repoRoot: string): string {
   return path.join(repoRoot, 'snapshot.json');
 }
 
-function resolveAllowedRoots(argv: string[]): string[] {
-  const roots: string[] = [];
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--allow-root' && argv[i + 1]) {
-      roots.push(argv[i + 1]);
-      i += 1;
-    }
-  }
-  const envRoots = process.env.FAULTLINE_ALLOWED_ROOTS?.trim();
-  if (envRoots) {
-    for (const part of envRoots.split(path.delimiter)) {
-      const trimmed = part.trim();
-      if (trimmed) roots.push(trimmed);
-    }
-  }
-  return roots;
-}
-
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const repoRoot = resolveDefaultRepoRoot();
   const snapshotPath = resolveSnapshotPath(argv, repoRoot);
-  const allowedRoots = resolveAllowedRoots(argv);
+  const allowedRoots = parseAllowedRootsArgs(argv);
   const snapshot = loadSnapshotFromFile(snapshotPath);
   const server = createBeforeItBreaksServer(snapshot, { repoRoot, allowedRoots });
   const transport = new StdioServerTransport();

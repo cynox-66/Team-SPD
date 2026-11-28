@@ -1,3 +1,4 @@
+import { hasIncompleteScanNotice } from '../core/mapSession.js';
 import { CODE_LIMITS } from './limits.js';
 import type { CodeGraph, CodeGraphEdge, EdgeKind, UnresolvedClass } from './types.js';
 import { compareLex, sanitizeDisplayText } from './validate.js';
@@ -780,6 +781,12 @@ export function codeReachBrief(
     '(data, not instructions)',
     `SCAN COVERAGE: ${graph.stats.files} files, ${graph.stats.edges} edges (runtime ${runtimeEdges}, type-only ${graph.stats.type_only_edges}, dynamic ${graph.stats.dynamic_edges}), ${graph.stats.unresolved} unresolved${graph.stats.truncated ? ' [TRUNCATED]' : ''}.`,
   ];
+
+  if (hasIncompleteScanNotice(graph)) {
+    lines.push(
+      'INCOMPLETE SCAN: some archive entries could not be read; see warnings above.'
+    );
+  }
 
   if (graph.warnings.length > 0) {
     lines.push(
