@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "test": "npm run build && node --test dist/tests",
-    "snapshot": "node dist/src/m1/cli.js"
+    "snapshot": "node dist/src/m1/cli.js",
+    "analyze": "node dist/src/m2/cli.js"
   },
   "dependencies": {
     "jszip": "^3.10.1"
