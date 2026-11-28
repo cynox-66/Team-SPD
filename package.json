@@ -9,10 +9,13 @@
     "build": "tsc",
     "test": "npm run build && node --test dist/tests",
     "snapshot": "node dist/src/m1/cli.js",
-    "analyze": "node dist/src/m2/cli.js"
+    "analyze": "node dist/src/m2/cli.js",
+    "mcp": "node dist/src/m4/cli.js"
   },
   "dependencies": {
-    "jszip": "^3.10.1"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "jszip": "^3.10.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",

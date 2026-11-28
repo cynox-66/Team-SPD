@@ -1,0 +1,167 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import type { Snapshot } from '../types.js';
+import {
+  handleAnalyseChange,
+  handleGetServicePath,
+  loadViewHtml,
+  VIEW_RESOURCE_URI,
+} from './handlers.js';
+
+export interface CreateServerOptions {
+  repoRoot?: string;
+}
+
+const ContractTypeSchema = z.enum(['API', 'Data', 'Event', 'Auth']);
+const LabelOrderSchema = z.enum([
+  'High>Degraded>Uncertain',
+  'High>Uncertain>Degraded',
+]);
+
+/**
+ * Create the read-only Team SPD PS-04 MCP server with two tools:
+ * - `analyse_change`
+ * - `get_service_path`
+ */
+export function createBeforeItBreaksServer(
+  snapshot: Snapshot,
+  options: CreateServerOptions = {}
+): McpServer {
+  const repoRoot = options.repoRoot ?? process.cwd();
+
+  const server = new McpServer({
+    name: 'team-spd-before-it-breaks',
+    version: '0.1.0',
+  });
+
+  server.registerResource(
+    'before-it-breaks-panel',
+    VIEW_RESOURCE_URI,
+    {
+      title: 'Before It Breaks Panel',
+      description: 'Read-only change-planning view for PS-04',
+      mimeType: 'text/html;profile=mcp-app',
+    },
+    async () => ({
+      contents: [
+        {
+          uri: VIEW_RESOURCE_URI,
+          mimeType: 'text/html;profile=mcp-app',
+          text: loadViewHtml(repoRoot),
+        },
+      ],
+    })
+  );
+
+  server.registerTool(
+    'analyse_change',
+    {
+      title: 'Analyse Change Impact',
+      description:
+        'Read-only impact analysis for a practice change (change_id) or a typed unseen change (component_id + change_type). Returns the plain-text coding-agent brief and structured result JSON.',
+      inputSchema: {
+        change_id: z
+          .string()
+          .optional()
+          .describe('Practice change ID from the workbook, e.g. CH009'),
+        component_id: z
+          .string()
+          .optional()
+          .describe('Changed service ID for an unseen change, e.g. S006'),
+        change_type: z
+          .string()
+          .optional()
+          .describe(
+            'Change type, e.g. "Unavailable", "Event incompatible", "Schema incompatible"'
+          ),
+        urgency: z.string().optional().describe('Optional urgency label'),
+        schema_incompatible_first_hop_types: z
+          .array(ContractTypeSchema)
+          .optional()
+          .describe('First-hop contract types for Schema incompatible (default: ["Data"])'),
+        label_order: LabelOrderSchema.optional().describe(
+          'Ranking order assumption (default: "High>Degraded>Uncertain")'
+        ),
+        root_listed_in_affected: z
+          .boolean()
+          .optional()
+          .describe('Whether to include the root service in affected (default: false)'),
+        include_verify_first: z
+          .boolean()
+          .optional()
+          .describe('Whether to include verify_first ranking (default: true)'),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: {
+        ui: { resourceUri: VIEW_RESOURCE_URI },
+        'com.google.antigravity/ui': {
+          entrypoints: [
+            { type: 'aux_pane', title: 'Before It Breaks' },
+            { type: 'global', title: 'Before It Breaks' },
+          ],
+        },
+      },
+    },
+    async (args) => {
+      const { text, structured } = handleAnalyseChange(snapshot, args);
+      return {
+        content: [{ type: 'text', text }],
+        structuredContent: structured as unknown as Record<string, unknown>,
+      };
+    }
+  );
+
+  server.registerTool(
+    'get_service_path',
+    {
+      title: 'Get Path For One Service',
+      description:
+        'Read-only lookup of the strongest impact path, limiting edge, and evidence for one affected service under a proposed change.',
+      inputSchema: {
+        service_id: z
+          .string()
+          .describe('Target service ID to inspect, e.g. S057'),
+        change_id: z
+          .string()
+          .optional()
+          .describe('Practice change ID from the workbook, e.g. CH009 (defaults to CH009)'),
+        component_id: z
+          .string()
+          .optional()
+          .describe('Changed service ID for an unseen change, e.g. S006'),
+        change_type: z
+          .string()
+          .optional()
+          .describe('Change type for an unseen change, e.g. "Unavailable"'),
+        schema_incompatible_first_hop_types: z
+          .array(ContractTypeSchema)
+          .optional(),
+        label_order: LabelOrderSchema.optional(),
+        root_listed_in_affected: z.boolean().optional(),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: {
+        ui: { resourceUri: VIEW_RESOURCE_URI },
+      },
+    },
+    async (args) => {
+      const { text, structured } = handleGetServicePath(snapshot, args);
+      return {
+        content: [{ type: 'text', text }],
+        structuredContent: structured as unknown as Record<string, unknown>,
+      };
+    }
+  );
+
+  return server;
+}
