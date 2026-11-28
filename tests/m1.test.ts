@@ -233,9 +233,12 @@ describe('M1 workbook validation and snapshot import (T1)', () => {
     assert.ok(result.errors.some((e) => e.sheet === 'Changes' && e.message.includes('Missing required sheet')));
   });
 
-  it('validates the released PS04_Before_It_Breaks.xlsx workbook (T1)', async () => {
+  it('validates the released PS04_Before_It_Breaks.xlsx workbook (T1)', async (t) => {
     const workbookPath = resolve('PS04_Before_It_Breaks.xlsx');
-    if (!existsSync(workbookPath)) return;
+    if (!existsSync(workbookPath)) {
+      t.skip('PS04_Before_It_Breaks.xlsx not found in repo root');
+      return;
+    }
 
     const result = await importWorkbookFromFile(workbookPath);
     assert.equal(result.ok, true, result.ok ? '' : JSON.stringify(result.errors));
