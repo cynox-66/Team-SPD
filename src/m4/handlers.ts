@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { analyzeImpact } from '../m2/index.js';
-import { formatBrief } from '../m3b/brief.js';
+import { generateBrief } from '../m3b/brief.js';
 import type {
   ChangeInput,
   ComponentRow,
@@ -69,15 +70,69 @@ export interface ServicePathResult {
   message: string;
 }
 
+/**
+ * Resolve the repository root from the compiled file location (`dist/src/m4/...` or `src/m4/...`),
+ * never from `process.cwd()`.
+ */
+export function resolveDefaultRepoRoot(): string {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  if (here.includes(`${path.sep}dist${path.sep}`)) {
+    return path.resolve(here, '../../..');
+  }
+  return path.resolve(here, '../..');
+}
+
 function cleanText(value: string | undefined, fallback = 'Unknown'): string {
   if (!value) return fallback;
   const normalized = value.replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim();
   return normalized.length > 0 ? normalized : fallback;
 }
 
+/** Format an error into a plain one-line message without stack traces or filesystem paths. */
+export function formatSafeToolError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  const firstLine = raw.split(/[\r\n]+/, 1)[0]?.trim() || 'Unexpected tool error';
+  // Scrub Unix/Windows absolute paths if an unexpected runtime error included one.
+  return firstLine
+    .replace(/(?:\/[^\s:,'")]+)+/g, '<path>')
+    .replace(/[A-Za-z]:\\[^\s:,'")]+/g, '<path>');
+}
+
+/** Cheap shape check on parsed snapshot JSON before starting the server. */
+export function validateSnapshotShape(data: unknown): Snapshot {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+    throw new Error('Invalid snapshot: expected a JSON object.');
+  }
+  const obj = data as Record<string, unknown>;
+  if (typeof obj.snapshot_id !== 'string' || obj.snapshot_id.trim().length === 0) {
+    throw new Error('Invalid snapshot: missing non-empty snapshot_id.');
+  }
+  const requiredArrays = [
+    'components',
+    'dependencies',
+    'telemetry',
+    'changes',
+  ] as const;
+  for (const key of requiredArrays) {
+    if (!Array.isArray(obj[key])) {
+      throw new Error(`Invalid snapshot: "${key}" must be an array.`);
+    }
+  }
+  return data as Snapshot;
+}
+
 export function loadSnapshotFromFile(snapshotPath: string): Snapshot {
+  if (!fs.existsSync(snapshotPath)) {
+    throw new Error(`Snapshot file not found: ${snapshotPath}`);
+  }
   const raw = fs.readFileSync(snapshotPath, 'utf8');
-  return JSON.parse(raw) as Snapshot;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(`Invalid JSON in snapshot file: ${snapshotPath}`);
+  }
+  return validateSnapshotShape(parsed);
 }
 
 export function resolveChangeInput(
@@ -149,11 +204,14 @@ function buildRulesOverride(args: {
   return rules;
 }
 
-export function assertWithinSizeLimit(payload: unknown, limitBytes = MAX_TOOL_RESULT_BYTES): void {
+export function assertWithinSizeLimit(
+  payload: unknown,
+  limitBytes = MAX_TOOL_RESULT_BYTES
+): void {
   const bytes = Buffer.byteLength(JSON.stringify(payload), 'utf8');
   if (bytes > limitBytes) {
     throw new Error(
-      `Tool result size (${bytes} bytes) exceeds limit (${limitBytes} bytes).`
+      `Tool result size (${bytes} bytes) exceeds 1 MiB limit (${limitBytes} bytes).`
     );
   }
 }
@@ -167,7 +225,7 @@ export function handleAnalyseChange(
   const result = analyzeImpact(snapshot, change, rules, {
     includeVerifyFirst: args.include_verify_first ?? true,
   });
-  const text = formatBrief(result, snapshot);
+  const text = generateBrief(snapshot, result);
 
   assertWithinSizeLimit({ text, structured: result });
   return { text, structured: result };
@@ -275,7 +333,7 @@ export function handleGetServicePath(
   return { text, structured };
 }
 
-const FALLBACK_PANEL_HTML = `<!doctype html>
+export const FALLBACK_PANEL_HTML = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -288,29 +346,45 @@ const FALLBACK_PANEL_HTML = `<!doctype html>
 </head>
 <body>
   <h2>Before It Breaks (PS-04)</h2>
-  <p>Read-only MCP App panel placeholder. Waiting for the bundled M3 web view HTML.</p>
+  <p>Read-only MCP App panel placeholder. Run <code>npm run build:web</code> to generate the bundled view.</p>
   <p>Text fallback brief is available in every tool response.</p>
 </body>
 </html>
 `;
 
+function readBoundedHtml(filePath: string): string {
+  const html = fs.readFileSync(filePath, 'utf8');
+  const bytes = Buffer.byteLength(html, 'utf8');
+  if (bytes > MAX_VIEW_HTML_BYTES) {
+    throw new Error(`View HTML exceeds 10 MiB limit (${bytes} bytes).`);
+  }
+  return html;
+}
+
 /**
- * Load Gauransh's bundled single-file M3 view HTML if present, otherwise return a tiny fallback shell.
+ * Resolve the single-file view HTML in order:
+ * 1. `PS04_VIEW_HTML` env var (absolute path, optional)
+ * 2. `<repoRoot>/dist/web/index.html`
+ * Otherwise warns to stderr and returns the fallback shell.
  */
 export function loadViewHtml(repoRoot: string): string {
-  const candidates = [
-    path.join(repoRoot, 'dist/view.html'),
-    path.join(repoRoot, 'dist/m3/view.html'),
-    path.join(repoRoot, 'public/index.html'),
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      const html = fs.readFileSync(candidate, 'utf8');
-      if (Buffer.byteLength(html, 'utf8') > MAX_VIEW_HTML_BYTES) {
-        throw new Error(`View HTML exceeds 10 MiB limit: ${candidate}`);
-      }
-      return html;
+  const envPath = process.env.PS04_VIEW_HTML?.trim();
+  if (envPath) {
+    if (path.isAbsolute(envPath) && fs.existsSync(envPath)) {
+      return readBoundedHtml(envPath);
     }
+    console.error(
+      'Warning: PS04_VIEW_HTML is set but missing or not an absolute path; checking dist/web/index.html.'
+    );
   }
+
+  const bundlePath = path.join(repoRoot, 'dist', 'web', 'index.html');
+  if (fs.existsSync(bundlePath)) {
+    return readBoundedHtml(bundlePath);
+  }
+
+  console.error(
+    'Warning: M3 web bundle missing (expected dist/web/index.html). Run `npm run build:web`. Serving fallback panel.'
+  );
   return FALLBACK_PANEL_HTML;
 }
