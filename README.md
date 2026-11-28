@@ -112,7 +112,25 @@ Locked versions are read from `package-lock.json` and licences from each install
 | `vite` | dev | `8.4.0` | `MIT` | Browser bundler (`engines.node: ^20.19.0 \|\| >=22.12.0`) |
 | `vite-plugin-singlefile` | dev | `2.3.4` | `MIT` | Inlines JS/CSS into single `dist/web/index.html` |
 
-`npm audit` summary: reports `2 moderate severity vulnerabilities` in `uuid <11.1.1` (`GHSA-w5hq-g745-h8pq`), pulled transitively by dev-only `exceljs >=3.5.0`. No runtime dependency has reported advisories; `exceljs` was kept untouched because `npm audit fix --force` would downgrade to breaking `exceljs@3.4.0`.
+`npm audit` summary (do not run `npm audit fix --force` and do not downgrade):
+
+```text
+# npm audit report
+
+uuid  <11.1.1
+Severity: moderate
+uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided - https://github.com/advisories/GHSA-w5hq-g745-h8pq
+fix available via `npm audit fix --force`
+Will install exceljs@3.4.0, which is a breaking change
+node_modules/uuid
+  exceljs  >=3.5.0
+  Depends on vulnerable versions of uuid
+  node_modules/exceljs
+
+2 moderate severity vulnerabilities
+```
+
+No runtime dependency has reported advisories; `exceljs` is dev-only (used by M1 tests).
 
 ## How AI tools were used
 
