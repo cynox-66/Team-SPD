@@ -203,3 +203,73 @@ header.top{background:rgba(16,16,16,.96)}
    and smooth scrolling is turned off for reduced-motion users. */
 .sr:focus{left:12px;top:8px;z-index:20;background:var(--accent);color:var(--on-accent);padding:12px 18px;border-radius:999px;font-weight:700;text-decoration:none;min-height:44px;outline:2px solid var(--text);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* ===== Landing: sci-fi treatment (index.html only; every rule is under body.landing) ===== */
+body.landing{background:#050607;position:relative;overflow-x:hidden}
+body.landing::before{content:"";position:fixed;inset:0;z-index:-2;background:
+ radial-gradient(1px 1px at 12% 18%,rgba(255,255,255,.55),transparent),radial-gradient(1px 1px at 78% 12%,rgba(255,255,255,.4),transparent),
+ radial-gradient(1.5px 1.5px at 44% 70%,rgba(213,255,64,.5),transparent),radial-gradient(1px 1px at 90% 62%,rgba(255,255,255,.35),transparent),
+ radial-gradient(1px 1px at 28% 88%,rgba(255,255,255,.3),transparent),radial-gradient(1px 1px at 63% 40%,rgba(255,255,255,.3),transparent),
+ radial-gradient(ellipse 80% 50% at 70% -10%,rgba(213,255,64,.10),transparent 60%),#050607;background-size:340px 340px,420px 420px,520px 520px,380px 380px,460px 460px,300px 300px,auto,auto}
+body.landing .hero{position:relative;padding:72px 0 96px;overflow:hidden;isolation:isolate}
+.hero-bg{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.hero-grid{position:absolute;left:-20%;right:-20%;bottom:-10%;height:62%;transform:perspective(520px) rotateX(62deg);transform-origin:50% 100%;
+ background:linear-gradient(rgba(213,255,64,.22) 1px,transparent 1px) 0 0/56px 56px,linear-gradient(90deg,rgba(213,255,64,.22) 1px,transparent 1px) 0 0/56px 56px;
+ -webkit-mask-image:linear-gradient(to top,#000 5%,transparent 80%);mask-image:linear-gradient(to top,#000 5%,transparent 80%);animation:gridmove 6s linear infinite}
+.hero-glow{position:absolute;right:6%;top:6%;width:560px;height:560px;max-width:90vw;border-radius:50%;background:radial-gradient(circle,rgba(213,255,64,.18),rgba(213,255,64,.04) 45%,transparent 70%);filter:blur(10px)}
+.hero-scan{position:absolute;left:0;right:0;height:140px;top:-140px;background:linear-gradient(to bottom,transparent,rgba(213,255,64,.07),transparent);animation:scan 7s linear infinite}
+@keyframes gridmove{to{background-position:0 56px,56px 0}}
+@keyframes scan{to{transform:translateY(900px)}}
+body.landing .herogrid{align-items:center;gap:40px}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;margin:0 0 18px;font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);padding:8px 14px;border:1px solid rgba(213,255,64,.35);border-radius:999px;background:rgba(213,255,64,.06)}
+.eyebrow::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+body.landing .hero h1{font-size:clamp(2.3rem,5.4vw,4.2rem);line-height:1.04;letter-spacing:-.02em;margin:0 0 20px;background:linear-gradient(180deg,#fff 30%,#b9c77a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 24px rgba(213,255,64,.18))}
+body.landing .hero .lead{color:#c8cbbf;font-size:1.1rem;max-width:34em}
+body.landing .hero .btn:not(.alt){box-shadow:0 0 0 1px rgba(213,255,64,.6),0 0 32px rgba(213,255,64,.35),inset 0 1px 0 rgba(255,255,255,.5)}
+.art-wrap{position:relative;padding:18px;border-radius:24px;background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.01));border:1px solid rgba(213,255,64,.18);box-shadow:0 30px 80px -30px rgba(213,255,64,.25),inset 0 0 60px rgba(213,255,64,.03);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+body.landing .art{width:100%;max-width:none;height:auto;display:block;background:none!important;border:0;box-shadow:none;border-radius:0;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+.hud{position:absolute;width:22px;height:22px;border:2px solid var(--accent);opacity:.8;pointer-events:none}
+.hud-tl{top:-1px;left:-1px;border-right:0;border-bottom:0;border-top-left-radius:24px}
+.hud-tr{top:-1px;right:-1px;border-left:0;border-bottom:0;border-top-right-radius:24px}
+.hud-bl{bottom:-1px;left:-1px;border-right:0;border-top:0;border-bottom-left-radius:24px}
+.hud-br{bottom:-1px;right:-1px;border-left:0;border-top:0;border-bottom-right-radius:24px}
+.art-legend{display:flex;gap:18px;list-style:none;margin:10px 4px 0;padding:0;font:500 12px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:#a1a498}
+.art-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+.k-high{background:#f87171;box-shadow:0 0 10px #f87171}.k-warn{background:#fbbf24;box-shadow:0 0 10px #fbbf24}.k-unc{background:#a78bfa;box-shadow:0 0 10px #a78bfa}
+.a-hot{stroke-dasharray:10 8;animation:flow 1.2s linear infinite}
+.a-warn{stroke-dasharray:6 6;animation:flow 2s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-36}}
+.ripple{transform-box:fill-box;transform-origin:center;animation:ripple 3.6s ease-out infinite;opacity:0}
+.ripple.r2{animation-delay:1.2s}.ripple.r3{animation-delay:2.4s}
+@keyframes ripple{0%{transform:scale(1);opacity:.8}100%{transform:scale(7);opacity:0}}
+.n-high,.n-warn{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.p2{animation-delay:.4s}.p3{animation-delay:.8s}
+@keyframes pulse{50%{filter:drop-shadow(0 0 8px currentColor);transform:scale(1.12)}}
+.n-high{color:#f87171}.n-warn{color:#fbbf24}
+body.landing section{position:relative}
+body.landing section h2{font-size:clamp(1.5rem,3vw,2.2rem);letter-spacing:-.01em}
+body.landing section h2::before{content:"// ";color:var(--accent);font-family:ui-monospace,Menlo,Consolas,monospace;opacity:.8}
+body.landing .card{position:relative;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.012));border:1px solid rgba(255,255,255,.09);border-radius:20px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:border-color .25s,box-shadow .25s,transform .25s}
+body.landing .card::before{content:"";position:absolute;top:-1px;left:18px;width:46px;height:2px;background:var(--accent);box-shadow:0 0 14px var(--accent);border-radius:2px}
+body.landing .card:hover{border-color:rgba(213,255,64,.45);box-shadow:0 18px 50px -24px rgba(213,255,64,.4);transform:translateY(-2px)}
+body.landing .tag{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase}
+body.landing .tablewrap{border:1px solid rgba(255,255,255,.1);border-radius:18px;background:rgba(255,255,255,.02)}
+body.landing footer{border-top:1px solid rgba(213,255,64,.18);background:transparent}
+@media(max-width:820px){body.landing .hero{padding:40px 0 56px}body.landing .herogrid{gap:28px}.hero-grid{height:40%}.art-wrap{padding:12px}}
+@media(prefers-reduced-motion:reduce){.hero-grid,.hero-scan,.a-hot,.a-warn,.ripple,.n-high,.n-warn,.eyebrow::before{animation:none!important}.ripple{opacity:0}body.landing .card{transition:none}body.landing .card:hover{transform:none}}
+body.landing .herogrid{grid-template-columns:1.05fr .95fr}@media(max-width:760px){body.landing .herogrid{grid-template-columns:1fr}}
+
+/* Landing v2: full-bleed 3D scene behind the hero text */
+body.landing .hero{min-height:clamp(640px,92vh,880px);padding:96px 0 64px;display:flex;align-items:center}
+body.landing .hero .wrap{width:100%}
+.scene{position:absolute;inset:0;width:100%;height:100%;z-index:-1;display:block;touch-action:pan-y;cursor:grab}
+.scene:active{cursor:grabbing}
+body.landing .hero::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(5,6,7,.92) 0%,rgba(5,6,7,.7) 34%,transparent 62%),linear-gradient(to top,#050607 0%,transparent 22%)}
+body.landing .herogrid{grid-template-columns:minmax(0,640px)!important;pointer-events:none}
+body.landing .herogrid a,body.landing .herogrid p,body.landing .herogrid h1{pointer-events:auto}
+body.landing .art-legend{margin:22px 0 0}
+@media(max-width:820px){
+  body.landing .hero{align-items:flex-start;min-height:0;padding:84px 0 400px}
+  body.landing .hero::after{background:linear-gradient(to bottom,rgba(5,6,7,.85) 0%,rgba(5,6,7,.55) 46%,transparent 62%),linear-gradient(to top,#050607 0%,transparent 14%)}
+}
