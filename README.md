@@ -11,7 +11,7 @@ Faultline is Team SPD's Innovedam 2026 entry for problem statement PS-04 ("Befor
 
 ## Requirements
 
-- **Node.js**: `^20.19.0 || >=22.12.0` (required by Vite `8.4.0` in `devDependencies`; verified on Node `v20.20.2` and npm `10.8.2`).
+- **Node.js**: `^20.19.0 || >=22.12.0` (declared in `package.json` `engines.node`; required by Vite `8.4.0` in `devDependencies`; verified on Node `v20.20.2` and npm `10.8.2`).
 - **npm**: bundled with Node.js.
 
 ## Setup, build, and run
@@ -25,8 +25,7 @@ npm run build:web
 
 1. **Standalone web view (offline single HTML file)**:
    - Open `dist/web/index.html` in a browser (or serve `dist/web/` over local HTTP, e.g. `npx vite preview` or a local static server).
-   - Includes a **Load map (.json)** button and drag-and-drop loader (files are validated strictly in the browser and never uploaded), a **Batch** panel, an **Owner checks** panel, and **What if** hypothetical comparisons.
-   - Note: The **Codebase map** tab is visible but disabled in this release (`Codebase maps arrive in the next update`).
+   - Includes a **Load map (.json)** button and drag-and-drop loader (files are validated strictly in the browser and never uploaded), a **Batch** panel, an **Owner checks** panel, **What if** hypothetical comparisons, and an enabled **Codebase map** tab (with a built-in 15-file TypeScript sample project and **Load codegraph.json**).
 
 2. **CLI analysis and batch parity (`npm run analyze`)**:
    ```sh
@@ -66,6 +65,19 @@ npm run build:web
      }
    }
    ```
+
+5. **Codebase map CLI (`npm run scan`, `npm run code:reach`, `npm run code:overview`)**:
+   ```sh
+   # Scan a local JS/TS project folder (prints coverage summary; add --out codegraph.json to write)
+   npm run scan -- fixtures/code/sample-project
+
+   # Inspect change reach (imported_by) or forward imports for one file
+   npm run code:reach -- fixtures/code/sample.codegraph.json src/core/config.ts --depth 2
+
+   # Print coverage summary, import cycles, and top fan-in/fan-out hubs
+   npm run code:overview -- fixtures/code/sample.codegraph.json --top 10
+   ```
+   The MCP server (`npm run mcp`) also exposes `scan_codebase`, `code_reach`, and `code_overview` (read-only; set `FAULTLINE_ALLOWED_ROOTS` or `--allow-root <dir>` to allow scanning specific folders). See [docs/12-code-map.md](docs/12-code-map.md) and [src/m4/README.md](src/m4/README.md).
 
 ## Test commands
 
@@ -108,7 +120,7 @@ Locked versions are read from `package-lock.json` and licences from each install
 | `@types/node` | dev | `20.19.43` | `MIT` | TypeScript declarations for Node.js built-ins |
 | `exceljs` | dev | `4.4.0` | `MIT` | Test fixture workbook generation in M1 tests |
 | `tsx` | dev | `4.23.15` | `MIT` | TypeScript execution helper (dev) |
-| `typescript` | dev | `5.9.3` | `Apache-2.0` | TypeScript compiler (`tsc`) |
+| `typescript` | runtime | `5.9.3` | `Apache-2.0` | TypeScript compiler (`tsc`) and static JS/TS AST extractor (exact pin) |
 | `vite` | dev | `8.4.0` | `MIT` | Browser bundler (`engines.node: ^20.19.0 \|\| >=22.12.0`) |
 | `vite-plugin-singlefile` | dev | `2.3.4` | `MIT` | Inlines JS/CSS into single `dist/web/index.html` |
 

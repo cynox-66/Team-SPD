@@ -37,3 +37,39 @@ All numbers below were measured directly in this session on branch `dev/faultlin
 - Real operating-system clipboard paste across browsers/OSes (only browser fallback code paths exist; manual-copy `<textarea>` fallback is present if clipboard APIs fail).
 - Opening `dist/web/index.html` directly via `file://` on another machine (Dev verified the web view over local HTTP).
 - Real-world 5,000-service / 50,000-edge / 200,000-telemetry valid snapshots (boundary component count `5,000` and all-invalid `200`-cap stress test were measured; full valid 200k-row runtime was not benchmarked).
+
+## PR 2: Codebase Map
+
+All PR 2 numbers below were measured directly on branch `dev/faultline-code-map` (branched from PR 1 merge commit `b01633ead37e7ab5d47feb471675e118b2c83973`) on Node `v20.20.2` / npm `10.8.2`.
+
+### Measured commands, bundle size, and scan timings
+
+- **Command**: `npm ci && npm run build && npm run build:web && node --test dist/tests/*.test.js`
+  - **Result**: `120` tests across `22` suites: `119` pass, `0` fail, `1` skipped (`T25` opt-in `FAULTLINE_GOLDEN_KY` skipped because no local `ky` checkout env var was set).
+  - **Baseline on `origin/main` (`b01633ead37e7ab5d47feb471675e118b2c83973`)**: `100` tests across `16` suites: `100` pass, `0` fail, `0` skipped.
+- **Web bundle size (`dist/web/index.html`)**:
+  - **Before PR 2**: `651,669` bytes (`636.4 KiB`, gzip `183.34 kB`).
+  - **After PR 2**: `718,965` bytes (`702.1 KiB`, gzip `201.14 kB`; `+67,296` bytes, well under the `10 MiB` cap). Contains zero `createSourceFile`, zero `node:crypto`, zero `"externalized"` warnings, and only `http://www.w3.org/2000/svg`.
+- **Import-graph boundary (`T24` / Gate G10)**: Scanning `src/` confirmed `11` `src/m3/` files have `0` transitive edges to `src/code/scan.ts`, `extract.ts`, `fs.ts`, `cli.ts`, `typescript`, or any `node:` module.
+- **`scripts/measure-scan.mjs` timings (Node `v20.20.2`)**:
+  - `fixtures/code/sample-project` (`cg-4b8fc913c1b7`): `15` files, `30` edges (`5` type-only, `1` dynamic), `4` unresolved, `truncated=false`, `21.6 ms`, `heap_used=20.4 MB`.
+  - `.` (this repository, `Team-SPD`): `74` files, `206` edges (`50` type-only, `1` dynamic), `19` unresolved, `truncated=false`, `152.7 ms`, `heap_used=34.38 MB`.
+- **Iterative Tarjan stress test (`T21`)**: `50,000`-file linear chain and `5,000`-file single cycle completed without stack overflow in `260.6 ms` combined.
+
+### PR 2 test families and what each does NOT prove
+
+| Test family | Files | What it checks | What it does NOT prove |
+| --- | --- | --- | --- |
+| T20 Extractor, resolver & caps | `tests/code-extract.test.ts` | All JS/TS import/export/require/dynamic/triple-slash forms, JSONC/relative/missing-extends (TS6053) tsconfig, project refs, workspaces, symlinks, `.vue` unsupported counts, syntax-error recovery, over-size skip, hard caps (`truncated: true`), cooperative deadline & `AbortSignal`, `<25 MiB` trimming. | Does not prove accuracy on bundler virtual modules, custom path plugins, or non-JS/TS languages. |
+| T21 Analysis, Tarjan & validator | `tests/code-analyze.test.ts` | `importedBy`/`imports` reach, order-independent `runtime_reachable`, iterative Tarjan on 50k chain + 5k cycle, hubs, review list test heuristic, complete vs incomplete coverage wording, reversed-listing determinism, strict validator rejections, byte-exact `sample.codegraph.json` reproduction. | Does not prove runtime loader behavior or that file digests match current files on disk. |
+| T22 Codebase CLI | `tests/code-cli.test.ts` | `scan` no-write default, `--out` atomic write, `--force`/protected-path exit 5, `--fail-on-truncate` exit 4, bad root exit 3, bad usage exit 2, byte-exact `--fixed-meta` sample match, `reach`/`overview` stdout/stderr discipline. | Does not test concurrent external writers racing on the output path. |
+| T23 MCP codebase tools | `tests/code-mcp.test.ts` | `scan_codebase`, `code_reach`, `code_overview` over `InMemoryTransport`: `allowedRoots`, traversal/symlink/non-dir denial, LRU-3 eviction, staleness (`STALE:`), busy lock, `<1 MiB` payloads, single-line injection hygiene, parity with `codeReachBrief`, read-only annotations without `_meta.ui.resourceUri`. | Does not prove UI behavior inside a real MCP host client. |
+| T24 Web Codebase mode & boundaries | `tests/code-web.test.ts` | 25 MiB upload cap, wrong-mode guidance in both directions, 150-node focus graph cap, `offerMapSwitch`, WCAG AA contrast on `--code-*` tokens, Gate G10 import-graph boundary, Gate G9 vocabulary audit. | Automated unit tests do not replace visual/layout inspection in a real browser. |
+| T25 Optional golden (`ky`) | `tests/code-golden-ky.test.ts` | Opt-in local checkout check (`77` files, `182` distinct pairs) when `FAULTLINE_GOLDEN_KY` is set. | **Skipped** in this run (no local `ky` checkout provided). |
+
+### What was not tested in PR 2
+
+- `FAULTLINE_GOLDEN_KY` (`T25`) was skipped because no local checkout of `sindresorhus/ky` was present.
+- Very large real-world repositories (thousands of files) and multi-package monorepos relying on workspace `package.json` `exports` or TypeScript project references.
+- Real MCP host interaction (Antigravity App / VS Code Copilot / Claude Desktop) invoking `scan_codebase`, `code_reach`, and `code_overview`.
+- Direct `file://` browser verification: Playwright MCP blocks `file://` URLs (`Error: Access to "file:" protocol is blocked`), so headless Chromium verified the single-file `dist/web/index.html` over local `http://127.0.0.1:4173/` with `0` console errors, `0` warnings, `0` external network requests, and `0` horizontal overflow at `390px`, `768px`, and `1280px`. Opening `dist/web/index.html` directly via `file://` in a user browser remains unverified.
