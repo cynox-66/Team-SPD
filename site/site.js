@@ -11,7 +11,7 @@
   }
   document.querySelectorAll('.code button').forEach(function(b){
     b.addEventListener('click', function(){
-      var pre = b.parentNode.querySelector('pre');
+      var pre = b.parentNode.querySelector('pre'); if(/^Fix the paths/.test(pre.textContent)){return;}
       var done = function(ok){ b.textContent = ok ? 'Copied' : 'Select + copy'; setTimeout(function(){ b.textContent = 'Copy'; }, 1800); };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(pre.textContent).then(function(){done(true);}, function(){selectAll(pre);done(false);});
@@ -29,6 +29,7 @@
       var r = repo.value.trim().replace(/\/+$/, ''), n = node.value.trim();
       var bad = (r && r.charAt(0) !== '/') || (n && n.charAt(0) !== '/') || /["\\\n]/.test(r + n);
       warn.textContent = bad ? 'Use absolute paths that start with / and have no quotes or backslashes.' : '';
+      if(bad){out.textContent='Fix the paths above to see your config entry.';return;}
       var R = r || '<ABS_PATH_TO_REPO>', N = n || '<ABS_PATH_TO_NODE>';
       out.textContent = JSON.stringify({mcpServers:{'before-it-breaks':{command:N,args:[R+'/dist/src/m4/cli.js'],env:{PS04_SNAPSHOT_PATH:R+'/snapshot.json',PS04_VIEW_HTML:R+'/dist/web/index.html',FAULTLINE_ALLOWED_ROOTS:R}}}}, null, 2);
     };
