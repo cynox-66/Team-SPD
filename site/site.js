@@ -1,13 +1,17 @@
 (function(){
   // Hosted scan status comes from the server's own capabilities answer. No hardcoded flag.
   var tag=document.getElementById('hosted-tag'), st=document.getElementById('hosted-status');
-  if(tag&&st){
-    var set=function(cls,t,msg){tag.className='tag '+cls;tag.textContent=t;st.textContent=msg;};
-    if(location.protocol==='file:'){set('warn','Not here','Hosted scanning needs the deployed site.');}
+  var stag=document.getElementById('share-tag'), sst=document.getElementById('share-status');
+  var setH=function(cls,t,msg){if(!tag)return;tag.className='tag '+cls;tag.textContent=t;st.textContent=msg;};
+  var setS=function(cls,t,msg){if(!stag)return;stag.className='tag '+cls;stag.textContent=t;sst.textContent=msg;};
+  if(tag||stag){
+    if(location.protocol==='file:'){setH('warn','Not here','Hosted scanning needs the deployed site.');setS('warn','Not here','Share links need the deployed site.');}
     else{fetch('/api/capabilities',{headers:{accept:'application/json'}}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(c){
-      if(c&&c.github===true){set('ok','Live','Hosted scanning is on. Public repos only, size and time limits apply, shown in the scan panel.');}
-      else{set('warn','Not switched on yet','Hosted scanning is not switched on. You can still scan a public repo from the local server.');}
-    }).catch(function(){set('warn','Unavailable','Could not reach the scanner, so we are not claiming it works. Try the local server.');});}
+      if(c&&c.github===true){setH('ok','Live','Hosted scanning is on. Public repos only, size and time limits apply, shown in the scan panel.');}
+      else{setH('warn','Not switched on yet','Hosted scanning is not switched on. You can still scan a public repo from the local server.');}
+      if(c&&c.share===true){setS('ok','Live','Share links are on. Each link shows when it expires. Anyone with the link can open the result.');}
+      else{setS('warn','Not switched on yet','Share links are not switched on yet.');}
+    }).catch(function(){setH('warn','Unavailable','Could not reach the scanner, so we are not claiming it works. Try the local server.');setS('warn','Unavailable','Could not check share links, so we are not claiming they work.');});}
   }
   document.querySelectorAll('.code button').forEach(function(b){
     b.addEventListener('click', function(){
