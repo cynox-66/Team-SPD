@@ -3,15 +3,6 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const steps = [
-  { name: 'typecheck', cmd: 'npm', args: ['run', 'typecheck'] },
-  { name: 'build', cmd: 'npm', args: ['run', 'build'] },
-  { name: 'build:web', cmd: 'npm', args: ['run', 'build:web'] },
-  { name: 'tests', cmd: process.execPath, args: ['--test', ...fs.readdirSync(path.resolve('dist/tests')).filter((f) => f.endsWith('.test.js')).sort().map((f) => path.join('dist/tests', f))] },
-  { name: 'check-bundle', cmd: process.execPath, args: ['scripts/check-bundle.mjs'] },
-  { name: 'licenses', cmd: process.execPath, args: ['scripts/licenses.mjs', '--check'] },
-];
-
 function runStep(name, cmd, args) {
   console.log(`\n==> [verify] ${name}`);
   const res = spawnSync(cmd, args, {
@@ -27,9 +18,9 @@ function runStep(name, cmd, args) {
   return res.stdout ?? '';
 }
 
-runStep(steps[0].name, steps[0].cmd, steps[0].args);
-runStep(steps[1].name, steps[1].cmd, steps[1].args);
-runStep(steps[2].name, steps[2].cmd, steps[2].args);
+runStep('typecheck', 'npm', ['run', 'typecheck']);
+runStep('build', 'npm', ['run', 'build']);
+runStep('build:web', 'npm', ['run', 'build:web']);
 
 const testFiles = fs
   .readdirSync(path.resolve('dist/tests'))
