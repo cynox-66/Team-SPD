@@ -24,6 +24,8 @@ export const HOSTED_LIMITS = {
   maxBodyBytes: 2 * 1024,
   maxArchiveBytes: 25 * 1024 * 1024,
   maxDeclaredUncompressedBytes: 100 * 1024 * 1024,
+  /** Cumulative ACTUAL inflated bytes (declared sizes can lie); enforced before each inflate. */
+  maxInflateBudgetBytes: 48 * 1024 * 1024,
   maxZipEntries: 10_000,
   downloadTimeoutMs: 20_000,
   scanDeadlineMs: 25_000,
@@ -181,13 +183,13 @@ export function allowedHostsFromEnv(env: NodeJS.ProcessEnv): string[] {
 }
 
 /** Client key source for rate limiting. Documented platform headers only, never an arbitrary one. */
-export function clientAddress(req: IncomingMessage): string | null {
+export function clientAddress(req: IncomingMessage): string {
   const candidates = [header(req, 'x-vercel-forwarded-for'), header(req, 'x-real-ip')];
   for (const c of candidates) {
     const first = c?.split(',')[0]?.trim();
     if (first) return first.slice(0, 64);
   }
-  return null; // no trusted client address: callers must refuse, never share a bucket
+  return '';
 }
 
 /** Best-effort per-instance limiter. Not durable. Only usable when explicitly allowed. */
@@ -428,15 +430,18 @@ export function createHostedHandler(
     }
 
     const client = clientAddress(req);
-    if (client === null) {
-      sendError(res, 403, 'NO_CLIENT_ADDRESS', 'Request could not be attributed to a client.');
+    if (!client) {
+      sendError(res, 400, 'CLIENT_UNIDENTIFIED', 'The request could not be attributed to a client.');
       return;
     }
     let decision: RateDecision;
     try {
       decision = await options.gate!.check(client);
     } catch {
-      decision = { ok: false };
+      sendError(res, 503, 'SCANNER_UNAVAILABLE', 'The scanner is temporarily unavailable. Try again later.', {
+        'Retry-After': '30',
+      });
+      return;
     }
     if (!decision.ok) {
       const retry = String(decision.retryAfterSeconds ?? 60);
@@ -503,6 +508,7 @@ export function createHostedHandler(
         ref: parsed.ref,
         canonicalUrl: parsed.canonicalUrl,
         deadlineMs,
+        maxInflateBudgetBytes: HOSTED_LIMITS.maxInflateBudgetBytes,
       };
       const out = await runKillableWorker(
         workerScript,

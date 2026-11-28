@@ -249,7 +249,10 @@ export function createZipFs(
   };
 }
 
-export function buildZipIncompleteNotices(counters: ZipFsCounters): string[] {
+export function buildZipIncompleteNotices(
+  counters: ZipFsCounters,
+  budgetBytes: number = CODE_LIMITS.maxTotalBytesRead
+): string[] {
   const notices: string[] = [];
   if (counters.size_mismatch > 0) {
     notices.push(
@@ -263,7 +266,7 @@ export function buildZipIncompleteNotices(counters: ZipFsCounters): string[] {
   }
   if (counters.budget_refused > 0) {
     notices.push(
-      `${counters.budget_refused} archive read(s) exceeded the 200 MiB cumulative inflate budget and were skipped.`
+      `${counters.budget_refused} archive read(s) exceeded the ${Math.round(budgetBytes / (1024 * 1024))} MiB cumulative inflate budget and were skipped.`
     );
   }
   return notices;
