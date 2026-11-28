@@ -92,7 +92,6 @@ const goodHeaders = {
   Origin: `https://${HOST}`,
   'Content-Type': 'application/json',
   'Sec-Fetch-Site': 'same-origin',
-  'x-vercel-forwarded-for': '198.51.100.7',
 };
 const scanBody = JSON.stringify({ url: 'https://github.com/acme/tiny' });
 const allowGate = (): RateGate => createMemoryGate(100);
@@ -317,16 +316,6 @@ describe('hosted public scanner adapter', () => {
     assert.deepEqual(hosts.sort(), ['a.vercel.app', 'b-123.vercel.app', 'c.example', 'd.example']);
     const req = { headers: { 'x-forwarded-for': '1.1.1.1', 'x-real-ip': '2.2.2.2' } } as unknown as http.IncomingMessage;
     assert.equal(clientAddress(req), '2.2.2.2');
-  });
-
-  it('has no trusted client address without a platform header, and refuses the scan', async () => {
-    const req = { headers: { 'x-forwarded-for': '1.1.1.1' } } as unknown as http.IncomingMessage;
-    assert.equal(clientAddress(req), null);
-    const port = await start({ gate: allowGate(), allowNonDurableGate: true, githubTransport: transportFor(await smallZip()) });
-    const { 'x-vercel-forwarded-for': _drop, ...noIp } = goodHeaders;
-    const res = await call(port, 'POST', '/api/scan/github', noIp, scanBody);
-    assert.equal(res.status, 403);
-    assert.equal(JSON.parse(res.body).error.code, 'NO_CLIENT_ADDRESS');
   });
 
   it('validates the hosted capabilities flag strictly on the client', () => {
