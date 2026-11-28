@@ -1,6 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  formatSnapshotErrorSummary,
+  SNAPSHOT_LIMITS,
+  validateSnapshotObject,
+} from '../m1/snapshotValidate.js';
 import { analyzeImpact } from '../m2/index.js';
 import { generateBrief } from '../m3b/brief.js';
 import type {
@@ -98,32 +103,24 @@ export function formatSafeToolError(err: unknown): string {
     .replace(/[A-Za-z]:\\[^\s:,'")]+/g, '<path>');
 }
 
-/** Cheap shape check on parsed snapshot JSON before starting the server. */
+/** Strict snapshot validation delegated to the shared M1 validator. */
 export function validateSnapshotShape(data: unknown): Snapshot {
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-    throw new Error('Invalid snapshot: expected a JSON object.');
+  const res = validateSnapshotObject(data);
+  if (!res.ok) {
+    throw new Error(formatSnapshotErrorSummary(res.errors, res.truncated, 10));
   }
-  const obj = data as Record<string, unknown>;
-  if (typeof obj.snapshot_id !== 'string' || obj.snapshot_id.trim().length === 0) {
-    throw new Error('Invalid snapshot: missing non-empty snapshot_id.');
-  }
-  const requiredArrays = [
-    'components',
-    'dependencies',
-    'telemetry',
-    'changes',
-  ] as const;
-  for (const key of requiredArrays) {
-    if (!Array.isArray(obj[key])) {
-      throw new Error(`Invalid snapshot: "${key}" must be an array.`);
-    }
-  }
-  return data as Snapshot;
+  return res.snapshot;
 }
 
 export function loadSnapshotFromFile(snapshotPath: string): Snapshot {
   if (!fs.existsSync(snapshotPath)) {
     throw new Error(`Snapshot file not found: ${snapshotPath}`);
+  }
+  const size = fs.statSync(snapshotPath).size;
+  if (size > SNAPSHOT_LIMITS.maxBytes) {
+    throw new Error(
+      `Invalid snapshot: file size (${size} bytes) exceeds 10 MiB limit (${SNAPSHOT_LIMITS.maxBytes} bytes).`
+    );
   }
   const raw = fs.readFileSync(snapshotPath, 'utf8');
   let parsed: unknown;

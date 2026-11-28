@@ -1,15 +1,60 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import {
+  formatSnapshotErrorSummary,
+  SNAPSHOT_LIMITS,
+  validateSnapshotObject,
+} from '../m1/snapshotValidate.js';
 import type { EngineResult, Snapshot } from '../types.js';
 import { analyzeImpact, DEFAULT_RULES } from './index.js';
 
+function loadValidatedSnapshot(snapshotPath: string): Snapshot {
+  if (!existsSync(snapshotPath)) {
+    throw new Error(`Snapshot file not found: ${snapshotPath}`);
+  }
+  const size = statSync(snapshotPath).size;
+  if (size > SNAPSHOT_LIMITS.maxBytes) {
+    throw new Error(
+      `Invalid snapshot: file size (${size} bytes) exceeds 10 MiB limit (${SNAPSHOT_LIMITS.maxBytes} bytes).`
+    );
+  }
+  const raw = readFileSync(snapshotPath, 'utf8');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(`Invalid JSON in snapshot file: ${snapshotPath}`);
+  }
+  const res = validateSnapshotObject(parsed);
+  if (!res.ok) {
+    throw new Error(formatSnapshotErrorSummary(res.errors, res.truncated, 20));
+  }
+  return res.snapshot;
+}
+
 function main(): void {
   const args = process.argv.slice(2);
-  const snapshotPath = resolve('snapshot.json');
-  const snapshot: Snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+  let snapshotArg: string | undefined;
+  const filteredArgs: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--snapshot') {
+      if (!args[i + 1]) {
+        throw new Error('Missing file path after --snapshot');
+      }
+      snapshotArg = args[i + 1];
+      i += 1;
+    } else {
+      filteredArgs.push(args[i]);
+    }
+  }
 
-  if (args[0] === '--all-36') {
+  const snapshotPath = resolve(
+    snapshotArg ?? process.env.PS04_SNAPSHOT_PATH?.trim() ?? 'snapshot.json'
+  );
+  const snapshot = loadValidatedSnapshot(snapshotPath);
+
+  if (filteredArgs[0] === '--all-36') {
     const results: EngineResult[] = snapshot.changes.map((ch) =>
       analyzeImpact(snapshot, {
         change_id: ch.change_id,
@@ -19,9 +64,9 @@ function main(): void {
       })
     );
 
-    const outIdx = args.indexOf('--write');
-    if (outIdx !== -1 && args[outIdx + 1]) {
-      const outPath = resolve(args[outIdx + 1]);
+    const outIdx = filteredArgs.indexOf('--write');
+    if (outIdx !== -1 && filteredArgs[outIdx + 1]) {
+      const outPath = resolve(filteredArgs[outIdx + 1]);
       const payload = {
         _note:
           'T2 regression snapshot for all 36 practice changes under default assumptions (docs/04). Not an official jury answer key.',
@@ -54,8 +99,8 @@ function main(): void {
     return;
   }
 
-  if (args.length >= 2) {
-    const [component_id, change_type] = args;
+  if (filteredArgs.length >= 2) {
+    const [component_id, change_type] = filteredArgs;
     const t0 = performance.now();
     const result = analyzeImpact(snapshot, { component_id, change_type });
     const elapsedMs = performance.now() - t0;
@@ -66,10 +111,15 @@ function main(): void {
 
   console.error(
     'Usage:\n' +
-      '  node dist/src/m2/cli.js --all-36 [--write tests/snapshots/practice-36.snapshot.json]\n' +
-      '  node dist/src/m2/cli.js <component_id> "<change_type>"'
+      '  node dist/src/m2/cli.js [--snapshot <file>] --all-36 [--write tests/snapshots/practice-36.snapshot.json]\n' +
+      '  node dist/src/m2/cli.js [--snapshot <file>] <component_id> "<change_type>"'
   );
   process.exit(2);
 }
 
-main();
+try {
+  main();
+} catch (err: unknown) {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exit(1);
+}
