@@ -2163,4 +2163,10 @@ setupDragAndDrop();
 mountWorkbench(activeSession);
 void detectServerCapabilities().then((cap) => {
   codeView.setCapabilities(cap);
+  const shareId = new URLSearchParams(window.location.search).get('share');
+  if (shareId !== null) {
+    setActiveMode('code');
+    if (cap.served && cap.share === true) void codeView.loadSharedMap(shareId);
+    else codeView.showShareUnavailable();
+  }
 });
