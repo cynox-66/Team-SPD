@@ -37,6 +37,8 @@ export const HOSTED_LIMITS = {
 export interface RateDecision {
   ok: boolean;
   retryAfterSeconds?: number;
+  /** Set when the event-wide total attempt budget is spent. No retry is promised. */
+  budgetExhausted?: boolean;
 }
 
 /**
@@ -441,6 +443,10 @@ export function createHostedHandler(
       sendError(res, 503, 'SCANNER_UNAVAILABLE', 'The scanner is temporarily unavailable. Try again later.', {
         'Retry-After': '30',
       });
+      return;
+    }
+    if (!decision.ok && decision.budgetExhausted) {
+      sendError(res, 429, 'BUDGET_EXHAUSTED', 'The public scan budget for this event is used up. Saved results and local scanning still work.');
       return;
     }
     if (!decision.ok) {
