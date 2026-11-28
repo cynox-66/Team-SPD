@@ -6,7 +6,7 @@ Proposed role split for Dev's review (28 Nov). Dev may change it; update this fi
 | --- | --- | --- | --- |
 | Dev Jaiswal | `cynox-66` | Engine lead, integration owner, final reviewer | `tasks/dev.md`, `agents/dev.md` |
 | Aadi Shah | `AAdIprog` | Team captain: organizers, demo, submission | `tasks/aadi.md`, `agents/aadi.md` |
-| Sakshi Raghuvanshi | `sakshitech04` | Independent checker: hand-computed answers, test cases, research notes | `tasks/sakshi.md`, `agents/sakshi.md` |
+| Sakshi Raghuwanshi | `sakshitech04` | Independent checker: hand-computed answers, test cases, research notes | `tasks/sakshi.md`, `agents/sakshi.md` |
 | Gauransh Grover | `GauranshGrover` | Web view (the screens) | `tasks/gauransh.md`, `agents/gauransh.md` |
 | Satvik Gupta | `satvikgupta1902` | Brief generator and MCP server | `tasks/satvik.md`, `agents/satvik.md` |
 

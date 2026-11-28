@@ -1,4 +1,4 @@
-# Sakshi Raghuvanshi (sakshitech04): Independent checker: hand-computed answers, test cases, research notes
+# Sakshi Raghuwanshi (sakshitech04): Independent checker: hand-computed answers, test cases, research notes
 
 Proposed assignment for Dev's review. Dev may change it; the change is made in `docs/06-ownership.md`.
 
