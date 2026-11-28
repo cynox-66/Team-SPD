@@ -28,7 +28,7 @@ result JSON  (docs/03-data-contract.md)
 
 Because every part talks through the result JSON, three people can work in parallel from the fixture in `fixtures/` before the real engine exists.
 
-## Proposed stack (Dev confirms when BUILD starts)
+## Confirmed stack (confirmed by Dev on 28 Nov)
 TypeScript everywhere: one language for engine, view and MCP server, so the view can run the engine in the browser. Views are bundled into one HTML file. Graph drawing with a permissive library (Cytoscape.js or React Flow, both MIT). MCP via the official TypeScript SDK and the MCP Apps extension. All third-party libraries are listed in the README at submission (required).
 
 ## Surfaces and the honest caveat

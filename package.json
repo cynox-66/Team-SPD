@@ -1,0 +1,22 @@
+{
+  "name": "team-spd-ps04",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Team SPD PS-04 Before It Breaks - Read-only change planning workspace",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "npm run build && node --test dist/tests",
+    "snapshot": "node dist/src/m1/cli.js"
+  },
+  "dependencies": {
+    "jszip": "^3.10.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "exceljs": "^4.4.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

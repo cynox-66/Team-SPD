@@ -13,11 +13,12 @@ Facts checked on the released file: 107 unique edge ids, no dangling endpoints, 
 
 ## Engine input
 ```
-snapshot: { snapshot_id, components[], dependencies[], telemetry[] }
-change:   { component_id, change_type }      // change_type from the Changes sheet, e.g. "Unavailable", "Event incompatible"
+snapshot: { snapshot_id, components[], dependencies[], telemetry[], changes[] }
+change:   { change_id?, component_id, change_type, urgency? }      // change_type from the Changes sheet, e.g. "Unavailable", "Event incompatible"
 rules:    { schema_incompatible_first_hop_types: string[],
             label_order: "High>Degraded>Uncertain" | "High>Uncertain>Degraded",
-            root_listed_in_affected: boolean }
+            root_listed_in_affected: boolean,
+            unknown_or_inferred?: "Uncertain" }
 ```
 
 ## Engine output (result JSON)
@@ -29,7 +30,7 @@ rules:    { schema_incompatible_first_hop_types: string[],
   warnings: [ string ]
 }
 ```
-`path_edges` is ordered from the changed service outward. `limiting_edge` is the edge that sets the label (null for High). A real example is `fixtures/ch009.result.json`.
+`path_edges` is ordered from the changed service outward. `limiting_edge` is the edge that sets the label (null for High). Brief and view look up component display fields (`name`, `criticality`, `owner`) and edge details (`consumer_id`, `provider_id`, `contract_type`, `strength`, `evidence`) from `snapshot` by ID. For `Unknown` strength edges in `verify_first`, `if_confirmed_changes` is the union of services whose label or presence changes when confirmed as `Hard` or `Soft`. A real example is `fixtures/ch009.result.json`.
 
 ## Error shapes
 - A change on a service that does not exist: error, never an empty result.

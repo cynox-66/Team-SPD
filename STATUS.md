@@ -1,13 +1,12 @@
 # Project status
 
-**PHASE: PLANNING (product direction agreed by Dev on 28 Nov; application code has not started).**
+**PHASE: BUILD (cued by Dev on 28 Nov; TypeScript stack confirmed in `docs/02-architecture.md`).**
 
-Dev agreed the PS-04 product (`docs/01-product.md`) and the team setup. What is not started is writing the competition application. Dev switches the line above to `PHASE: BUILD` when he cues it. Until then:
+Dev agreed the PS-04 product (`docs/01-product.md`), team setup, and TypeScript stack. Implementation is underway on feature branches (`<name>/<topic>` -> `main`):
 
-- Do read the docs, set up your tools, and prepare the way your task file says.
-- Do not create application code, packages or dependencies in this repo.
-- Do not edit someone else's area.
-- Roles in `docs/06-ownership.md` are a proposed split for Dev's review, not yet his decision. Tell Dev if you want to change yours.
+- Work only in your own area (`docs/06-ownership.md`).
+- Do not edit someone else's area or `docs/03-data-contract.md` / `STATUS.md` (Dev only).
+- Roles in `docs/06-ownership.md` are active; tell Dev if anything needs adjustment.
 
 Updated by: Dev only.
 
@@ -15,7 +14,7 @@ Updated by: Dev only.
 | --- | --- |
 | Problem statement | PS-04 chosen by Dev |
 | Product direction | Agreed by Dev on 28 Nov, 12:18 IST (docs/01) |
-| Application code | Not started; waits for Dev's BUILD cue |
-| Stack | Proposed in docs/02, Dev confirms at BUILD |
+| Application code | BUILD started by Dev on 28 Nov (M1 in progress) |
+| Stack | Confirmed: TypeScript everywhere (docs/02) |
 | Organizer rule questions | Open, see docs/10 |
 | Antigravity panel support | Unverified on Dev's machine |
