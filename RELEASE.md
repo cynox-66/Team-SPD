@@ -27,9 +27,9 @@ Do not automate tagging, visibility changes, or licence creation without team ag
 
 5. **Confirm organizer answers, AI disclosure, & manual checks**:
    - Check `docs/10-open-questions.md` for any late organizer answers (`R2` / `R5` / output format).
-   - Replace the `DEV TO CONFIRM BEFORE SUBMISSION` placeholder in `README.md` with the exact AI tools used by each teammate.
+   - AI tools are listed in `README.md` (Antigravity, ChatGPT, Instinct), confirmed by Dev on 29 Nov 2026.
    - Complete `docs/manual-checks.md` and one timed 8-minute rehearsal following `docs/09-demo-and-submission.md`.
 
 6. **Decide release tag, submission route, & deadline**:
-   - Confirm exact submission route and official hackathon deadline (still unconfirmed in repo docs).
+   - Deadline is 9:00 AM sharp Sunday 29 Nov 2026 IST via the organizers' Google Form (organizer schedule message forwarded by Dev on 27 Nov 2026). Dev Jaiswal (team captain) submits the form. Still to confirm: the Google Form link.
    - Once `main` holds all merged PRs cleanly, tag the submitted commit (for example `v0.1.0-innovedam` or team-chosen tag) and submit through the official route before the cutoff.

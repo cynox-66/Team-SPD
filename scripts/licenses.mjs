@@ -22,7 +22,6 @@ const SPECIAL_ALLOW_NOTES = new Map([
 
 const NOTES_BY_PKG = new Map([
   ['@modelcontextprotocol/sdk', 'MCP server and stdio/in-memory transports'],
-  ['@modelcontextprotocol/ext-apps', 'Optional MCP Apps host iframe bridge in M3'],
   ['cytoscape', 'Interactive dependency and focus import graph rendering'],
   ['typescript', 'TypeScript compiler (`tsc`) and static JS/TS AST extractor (exact pin)'],
   ['zod', 'MCP tool input schema definitions'],

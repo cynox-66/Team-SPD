@@ -16,7 +16,7 @@ Faultline is Team SPD's Innovedam 2026 entry for problem statement PS-04 ("Befor
    - **What scans do NOT follow**: computed dynamic imports (`import(\`./${name}.js\`)`), bundler or test-runner aliases/virtual modules (Vite/Webpack/Jest/Vitest), `import.meta.glob`, plugin registries/DI containers, cross-package workspace `exports`, TypeScript project `references` (listed in `config.project_references_not_followed`), symlinks (skipped and counted), `.d.ts`/`.json` imports as graph edges, and non-JS/TS languages.
 
 - **No token-saving claims**: We have not measured AI token savings and make no claim about them.
-- **MCP host panel unverified**: The optional MCP Apps side-panel bridge (`@modelcontextprotocol/ext-apps@1.7.5`) is not implemented (dropped at the bundle gate); standalone browser views and CLI/MCP plain-text outputs are the supported surfaces.
+- **MCP side panel not implemented**: The optional MCP Apps side-panel bridge (`@modelcontextprotocol/ext-apps@1.7.5`) is not implemented (dropped at the bundle gate); standalone browser views and CLI/MCP plain-text outputs are the supported surfaces.
 
 ## Static vs Served mode
 
@@ -137,13 +137,13 @@ See [docs/13-evaluation.md](docs/13-evaluation.md) for measured counts, test fam
 ## Honest limits and open questions
 
 - **Open organizer questions**: Four rule and output-format questions remain unanswered in [docs/10-open-questions.md](docs/10-open-questions.md) (`Answers received: (none yet)`): `R2` `Schema incompatible` first-hop mapping (`19..23` empty results; `22` under default `Data`), `R5` `Degraded` vs `Uncertain` ranking (`4` changes and `14` labels depend on it), `R5` root inclusion in `affected`, and expected output pair format.
-- **Host & browser verification**: On Dev's machine (Antigravity App `2.32.1`), `analyse_change` and `get_service_path` worked from stdio while the MCP App side panel did not render. PR 3 verified static (`127.0.0.1:4175`) and served (`127.0.0.1:4174`) views in Playwright Chromium (`0` console/CSP errors, `>= 44px` mobile controls). Unverified: MCP App side-panel rendering in App `2.34.0` or later (optional bridge removed), real OS clipboard paste across environments, opening `dist/web/index.html` directly from `file://` across browsers, very large repositories, and workspace/project-reference monorepos.
+- **Host & browser verification**: On Dev's machine (Antigravity App `2.32.1`), `analyse_change` and `get_service_path` worked from stdio while the MCP App side panel did not render. PR 3 verified static (`127.0.0.1:4175`) and served (`127.0.0.1:4174`) views in Playwright Chromium (`0` console/CSP errors; the 390px control sizes are listed in `docs/13-evaluation.md`). Unverified: MCP App side-panel rendering in App `2.34.0` or later (optional bridge removed), real OS clipboard paste across environments, opening `dist/web/index.html` directly from `file://` across browsers, very large repositories, and workspace/project-reference monorepos.
 - **Batch export format**: Both CSV and JSON batch exports are **our assumption** (`docs/10-open-questions.md` question 4). In CSV exports only, cells starting with `=`, `+`, `-`, `@`, tab, or CR are prefixed with `'` to prevent spreadsheet formula injection (which changes literal cell text in CSV).
-- **Deadline, visibility & licence**: Event deadline and submission route are unconfirmed. Repository `cynox-66/Team-SPD` was observed `PRIVATE` on `2026-11-28`, and no `LICENSE` file is currently in the repository.
+- **Deadline, visibility & licence**: Final submission is due 9:00 AM sharp on Sunday 29 Nov 2026 IST through the organizers' Google Form, submitted by Dev Jaiswal (team captain) (source: the organizer schedule message Dev forwarded on 27 Nov 2026); the form link itself is not in the repo. Repository `cynox-66/Team-SPD` was observed `PRIVATE` on `2026-11-28`, and no `LICENSE` file is currently in the repository.
 
 ## Third-party libraries
 
-Locked versions are read from `package-lock.json` and licences from each installed `node_modules/<pkg>/package.json`. Regenerate this table with `node scripts/licenses.mjs` (or validate against the licence allow-list with `node scripts/licenses.mjs --check`). Node.js built-in modules (`node:crypto`, `node:fs`, `node:path`, `node:url`, `node:child_process`, `node:perf_hooks`, `node:http`, `node:https`, `node:dns`, `node:net`, `node:zlib`, `node:worker_threads`, `node:test`, `node:assert`) are also used.
+Locked versions are read from `package-lock.json` and licences from each installed `node_modules/<pkg>/package.json`. Regenerate this table with `node scripts/licenses.mjs` (or validate against the licence allow-list with `node scripts/licenses.mjs --check`). Node.js built-in modules (`node:crypto`, `node:fs`, `node:path`, `node:url`, `node:child_process` (only `scripts/verify.mjs`; not used by the runtime in `dist/src`), `node:perf_hooks`, `node:http`, `node:https`, `node:dns`, `node:net`, `node:zlib`, `node:worker_threads`, `node:test`, `node:assert`) are also used.
 
 | Package | Kind | Locked version | Licence (`package.json`) | Notes |
 | --- | --- | --- | --- | --- |
@@ -183,4 +183,6 @@ No runtime dependency has reported advisories; `exceljs` is dev-only (used by M1
 
 - Repository tool instruction files present in the repo: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and `agents/*.md`.
 - Antigravity assisted with implementing and testing the pull requests in this series at Dev Jaiswal's direction.
-- **DEV TO CONFIRM BEFORE SUBMISSION: list every AI tool each teammate used and for what**
+- ChatGPT was used for planning, at Dev Jaiswal's direction.
+- Instinct (an AI assistant) was used for research, independent review of the pull requests, and the final review repairs, at Dev Jaiswal's direction.
+- Dev Jaiswal confirmed on 29 Nov 2026 that these three tools (Antigravity, ChatGPT, Instinct) are the AI tools used, with no others.

@@ -1,6 +1,6 @@
 # Agent instructions for Dev Jaiswal (GitHub: cynox-66)
 
-You are working for **Dev Jaiswal** on Team SPD, PS-04 "Before It Breaks". Role: Engine lead, integration owner, final reviewer.
+You are working for **Dev Jaiswal** on Team SPD, PS-04 "Before It Breaks". Role: Team captain, engine lead, integration owner, final reviewer, Google Form submitter.
 This file was selected because the user told you (or their GitHub handle showed) they are Dev Jaiswal. If that is not so, stop and read `AGENTS.md` again.
 
 ## First, every session
