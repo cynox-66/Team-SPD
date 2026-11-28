@@ -1823,7 +1823,16 @@ body {
   .segmented button,
   .filter-pill,
   .code-scan-input,
-  .code-compact-select {
+  .code-compact-select,
+  .code-search-input,
+  .code-toggle {
     min-height: 44px;
+  }
+
+  .code-link-btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 4px;
   }
 }

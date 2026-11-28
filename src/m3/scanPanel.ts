@@ -15,6 +15,7 @@ export type ScanRequestSpec =
 
 export interface ScanPanelCallbacks {
   onTriggerLoadFile: () => void;
+  onScanStart?: () => void;
   onScanComplete: (
     envelope: ValidatedServerEnvelope,
     spec: ScanRequestSpec
@@ -115,6 +116,7 @@ export class CodeScanPanel {
     this.statusNote = '';
     const abort = new AbortController();
     this.scanAbort = abort;
+    this.callbacks.onScanStart?.();
     this.callbacks.onAnnounce('Scanning codebase, up to 90 seconds.');
     this.render();
 

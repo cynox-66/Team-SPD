@@ -91,3 +91,22 @@ FAULTLINE_GOLDEN_KY=/path/to/local/ky node --test dist/tests/code-golden-ky.test
 ```
 
 It scans `source` and `test` and verifies `77` scanned files and `182` distinct `(from, to)` file pairs.
+
+## Static vs Served mode
+
+Faultline provides two ways to run the same web view (`dist/web/index.html`):
+
+1. **STATIC**: Open `dist/web/index.html` directly (`file://`). Works fully offline. Service map uses the built-in PS-04 snapshot or an uploaded `.json` snapshot. Codebase map uses the built-in 15-file sample or a `codegraph.json` produced by `npm run scan` or `scan_codebase`. In static mode, the **GitHub URL** and **Local folder** scan controls remain visible but disabled with the exact message: `"Needs the local companion server: run npm run serve."`
+2. **SERVED**: `npm run serve` starts a local companion server bound strictly to `127.0.0.1` on your computer (`src/server/`). It serves the exact same web page (with a strict Content Security Policy and a per-process `x-faultline-token` header) and adds on-demand scanning of explicitly `--allow-root` local folders (`FAULTLINE_ALLOWED_ROOTS`) and public GitHub repository URLs. It is **not** a hosted website; public hosting would require a separate deployment decision (hosting account, multi-tenant abuse limits, and privacy policy).
+
+## Public GitHub URL scanning (served mode)
+
+- Accepts only public `https://github.com/<owner>/<repo>` or `https://github.com/<owner>/<repo>/tree/<ref>` URLs (no auth tokens, no private repos, no git CLI subprocesses).
+- Fetches repository ZIP archives via `node:https` using connect-time IP pinning (`createSafeLookup` rejecting loopback, private, link-local, carrier-grade NAT, ULA, IPv4-mapped IPv6, and NAT64 addresses on every resolved IP) and up to 3 redirects strictly on `codeload.github.com`.
+- Enforces hard archive and worker bounds: `50 MiB` archive download limit, `25s` response / `10s` idle timeout, `20,000` ZIP entries / `200 MiB` cumulative inflate budget / `1 MiB` per entry checked BEFORE inflating via `zlib.inflateRawSync({ maxOutputLength })` and `zlib.crc32`, single `worker_threads` worker capped at `--max-old-space-size=1024` and `65s` wall timeout, plus an LRU cache (`<= 8 MiB`, `256` entries) of codebase config/package files (`zipFs.ts`).
+- If any ZIP entries fail size, CRC, corrupt-stream, or inflate-budget checks, the scanner completes safely on readable files and prepends `"INCOMPLETE SCAN: ..."` notices in `graph.warnings` (preserved in bare `Download codegraph.json` exports and Codebase briefs).
+
+## MCP host text-only behavior
+
+- Codebase MCP tools (`scan_codebase`, `code_reach`, `code_overview`) have no `_meta.ui.resourceUri` and are text-only in MCP hosts.
+- The optional MCP Apps panel bridge (`@modelcontextprotocol/ext-apps@1.7.5`) was not implemented (removed at the PR 3 bundle gate; see `docs/10-open-questions.md`). Supported surfaces are the standalone browser page (static or `npm run serve`) and CLI/MCP plain-text outputs.

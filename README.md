@@ -1,13 +1,29 @@
 # Faultline — Team SPD PS-04 ("Before It Breaks")
 
-Faultline is Team SPD's Innovedam 2026 entry for problem statement PS-04 ("Before It Breaks"). It is a read-only change-planning workspace for analysing proposed changes against a supplied service dependency table (60 services, 107 dependencies, 600 telemetry rows, and 36 practice changes). For any practice or typed unseen change, it computes affected downstream services, risk labels (`High`, `Degraded`, `Uncertain`), strongest paths, limiting edges, what-if edge sensitivity, owner contract check questions, batch CSV/JSON exports, and a plain-text brief for coding agents. It exposes the same deterministic engine through a single-file offline web view, a CLI, and a read-only stdio MCP server.
+Faultline is Team SPD's Innovedam 2026 entry for problem statement PS-04 ("Before It Breaks"). It has two separate read-only modes: **Service map**, which models change risk exposure across the supplied 60-service PS-04 dependency table, and **Codebase map**, which builds a static JS/TS file import graph (`faultline.codegraph/1`) using TypeScript 5.9.3 without running repository code. Every edge in Codebase map shows plain file-to-file imports and backwards change reach, never service risk labels or outage predictions. The same single-file web view works completely offline (`dist/web/index.html`) or served locally via `npm run serve` (`127.0.0.1`) to scan an allow-listed folder or public GitHub repository URL.
 
-## What the service map does NOT mean
+## Two map types: what each means and does NOT mean
 
-- **Not an outage predictor (Rule R6)**: All labels (`High`, `Degraded`, `Uncertain`) represent simulated risk exposure from the supplied dependency table and active rule assumptions, never real production outage predictions.
-- **"No consumers found under the current rules" never means "safe"**: An empty result means no downstream consumer matched under the current dependency table and rule settings (for example, first-hop contract matching).
-- **No source-code claims in the service map**: The supplied PS-04 workbook contains no source files, code, or tests. Evidence fields are treated strictly as untrusted plain-text data, never as instructions.
+1. **Service map (`PS-04 dependency table`)**:
+   - Computes affected downstream services, risk labels (`High`, `Degraded`, `Uncertain`), strongest paths, limiting edges, hypothetical edge what-if sensitivity, owner contract check questions, batch CSV/JSON exports, and a plain-text coding-agent brief across the supplied PS-04 snapshot (60 services, 107 dependencies, 600 telemetry rows, 36 practice changes, or a validated uploaded snapshot).
+   - **Not an outage predictor (Rule R6)**: All labels represent simulated risk exposure under the active rule assumptions, never real production outage predictions.
+   - **"No consumers found under the current rules" never means "safe"**: An empty result means no downstream consumer matched under the active dependency table and rule settings.
+   - **No source-code claims**: The PS-04 workbook contains no source files or tests; evidence text is treated strictly as untrusted data.
+
+2. **Codebase map (`Static JS/TS import analysis`)**:
+   - **Static import analysis. This is not a service risk label or an outage prediction.** Edges point `importer -> imported` (`from -> to`), and change reach walks backwards (`imported_by`) across local JS/TS files.
+   - **JavaScript / TypeScript only**: Scans `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`. Does **not** execute scanned code and never runs `npm install` or build scripts.
+   - **What scans do NOT follow**: computed dynamic imports (`import(\`./${name}.js\`)`), bundler or test-runner aliases/virtual modules (Vite/Webpack/Jest/Vitest), `import.meta.glob`, plugin registries/DI containers, cross-package workspace `exports`, TypeScript project `references` (listed in `config.project_references_not_followed`), symlinks (skipped and counted), `.d.ts`/`.json` imports as graph edges, and non-JS/TS languages.
+
 - **No token-saving claims**: We have not measured AI token savings and make no claim about them.
+- **MCP host panel unverified**: The optional MCP Apps side-panel bridge (`@modelcontextprotocol/ext-apps@1.7.5`) is not implemented (dropped at the bundle gate); standalone browser views and CLI/MCP plain-text outputs are the supported surfaces.
+
+## Static vs Served mode
+
+Faultline runs the exact same web view (`dist/web/index.html`) in two ways:
+
+1. **STATIC**: Open `dist/web/index.html` directly (`file://`). Works fully offline. **Service map** loads the built-in PS-04 snapshot or a user-selected `.json` snapshot. **Codebase map** loads the built-in 15-file sample or a `codegraph.json` produced by `npm run scan` or `scan_codebase`. No scanning happens from the static page; the **GitHub URL** and **Local folder** scan controls stay visible and disabled with: `"Needs the local companion server: run npm run serve."`
+2. **SERVED**: `npm run serve` starts a local companion server bound strictly to `127.0.0.1` on your machine. It serves the same page and adds scanning of an allow-listed local folder (`--allow-root <dir>` or `FAULTLINE_ALLOWED_ROOTS`) and of a public GitHub URL (up to 50 MiB archive / 200 MiB unzip budget in an isolated worker). It is **not** a hosted website; public hosting would require a separate deployment decision (hosting account, abuse limits, privacy statement).
 
 ## Requirements
 
@@ -23,11 +39,18 @@ npm run build
 npm run build:web
 ```
 
-1. **Standalone web view (offline single HTML file)**:
-   - Open `dist/web/index.html` in a browser (or serve `dist/web/` over local HTTP, e.g. `npx vite preview` or a local static server).
-   - Includes a **Load map (.json)** button and drag-and-drop loader (files are validated strictly in the browser and never uploaded), a **Batch** panel, an **Owner checks** panel, **What if** hypothetical comparisons, and an enabled **Codebase map** tab (with a built-in 15-file TypeScript sample project and **Load codegraph.json**).
+1. **Static single-file web view (offline)**:
+   - Open `dist/web/index.html` directly in a browser (or serve `dist/web/` locally over HTTP).
+   - Includes **Load map (.json)** / **Load codegraph.json** with drag-and-drop validation in the browser (files never leave your machine), **Help / limits**, Batch & Owner checks, and What-if comparisons.
 
-2. **CLI analysis and batch parity (`npm run analyze`)**:
+2. **Served mode companion server (`npm run serve`)**:
+   ```sh
+   # Start localhost companion server (127.0.0.1 only) allowing local scans inside "." plus public GitHub URLs
+   npm run serve -- --allow-root .
+   ```
+   Opens on `http://127.0.0.1:4173` (or pass `--port <n>`). To run without any local folder access (public GitHub URL scans only), omit `--allow-root`.
+
+3. **Service map CLI and batch parity (`npm run analyze`)**:
    ```sh
    # Run all 36 practice changes against snapshot.json
    npm run analyze -- --all-36
@@ -40,30 +63,9 @@ npm run build:web
    npm run analyze -- --batch <path/to/changes.json> --format json
    ```
 
-3. **Workbook import (`npm run snapshot`)**:
+4. **Workbook import (`npm run snapshot`)**:
    ```sh
    npm run snapshot -- PS04_Before_It_Breaks.xlsx snapshot.json
-   ```
-
-4. **Read-only MCP server (`npm run mcp`)**:
-   ```sh
-   npm run mcp
-   ```
-   Exposes three read-only tools (`analyse_change`, `get_service_path`, `what_if_edge`) and the `ui://before-it-breaks/panel.html` MCP App resource. Example stdio host configuration (replace `<ABS_PATH_TO_REPO>` and `<ABS_PATH_TO_NODE>` with your local paths):
-
-   ```json
-   {
-     "mcpServers": {
-       "before-it-breaks": {
-         "command": "<ABS_PATH_TO_NODE>",
-         "args": ["<ABS_PATH_TO_REPO>/dist/src/m4/cli.js"],
-         "env": {
-           "PS04_SNAPSHOT_PATH": "<ABS_PATH_TO_REPO>/snapshot.json",
-           "PS04_VIEW_HTML": "<ABS_PATH_TO_REPO>/dist/web/index.html"
-         }
-       }
-     }
-   }
    ```
 
 5. **Codebase map CLI (`npm run scan`, `npm run code:reach`, `npm run code:overview`)**:
@@ -77,54 +79,87 @@ npm run build:web
    # Print coverage summary, import cycles, and top fan-in/fan-out hubs
    npm run code:overview -- fixtures/code/sample.codegraph.json --top 10
    ```
-   The MCP server (`npm run mcp`) also exposes `scan_codebase`, `code_reach`, and `code_overview` (read-only; set `FAULTLINE_ALLOWED_ROOTS` or `--allow-root <dir>` to allow scanning specific folders). See [docs/12-code-map.md](docs/12-code-map.md) and [src/m4/README.md](src/m4/README.md).
 
-## Test commands
+6. **Read-only MCP server (`npm run mcp`)**:
+   ```sh
+   npm run mcp
+   ```
+   Exposes six read-only tools: three Service map tools (`analyse_change`, `get_service_path`, `what_if_edge`) and three Codebase map text tools (`scan_codebase`, `code_reach`, `code_overview`). Example stdio host configuration (replace placeholders with your local absolute paths):
+
+   ```json
+   {
+     "mcpServers": {
+       "before-it-breaks": {
+         "command": "<ABS_PATH_TO_NODE>",
+         "args": ["<ABS_PATH_TO_REPO>/dist/src/m4/cli.js"],
+         "env": {
+           "PS04_SNAPSHOT_PATH": "<ABS_PATH_TO_REPO>/snapshot.json",
+           "PS04_VIEW_HTML": "<ABS_PATH_TO_REPO>/dist/web/index.html",
+           "FAULTLINE_ALLOWED_ROOTS": "<ABS_PATH_TO_REPO>"
+         }
+       }
+     }
+   }
+   ```
+   See [docs/12-code-map.md](docs/12-code-map.md) and [src/m4/README.md](src/m4/README.md) for Codebase map and MCP details.
+
+## Test and verification commands
 
 ```sh
+# Build and run all unit & integration tests
 npm test
+
+# Full release verification gate: typecheck, build, build:web, tests, bundle check, licence allow-list check
+npm run verify
+
+# Optional golden test against a local checkout of sindresorhus/ky
+FAULTLINE_GOLDEN_KY=/path/to/local/ky node --test dist/tests/code-golden-ky.test.js
 ```
 
-`npm test` runs `npm run build && npm run build:web && node --test dist/tests/*.test.js`. See [docs/13-evaluation.md](docs/13-evaluation.md) for measured counts, test families, what each test does not prove, and what was not tested.
+See [docs/13-evaluation.md](docs/13-evaluation.md) for measured counts, test families (`T1`–`T29`), what each test does not prove, and what was not tested, and [docs/manual-checks.md](docs/manual-checks.md) for human pre-submission checks.
 
 ## Repository layout
 
-- `src/core/` — Map session provenance types and pure-TS SHA-256 helper (`mapSession.ts`)
+- `src/core/` — Map session provenance types, server session builders, and pure-TS SHA-256 helper (`mapSession.ts`)
 - `src/m1/` — Workbook importer (`importWorkbook.ts`, `xlsxReader.ts`) and shared strict validator (`snapshotValidate.ts`, `validate.ts`)
 - `src/m2/` — Deterministic impact engine (`engine.ts`), verify-first (`verifyFirst.ts`), hypothetical what-if (`whatif.ts`), batch parser/exporter (`batch.ts`), CLI (`cli.ts`)
-- `src/m3/` — Single-file browser workbench (`main.ts`, `controller.ts`, `graphModel.ts`, `graphView.ts`, `mapLoader.ts`, `contrast.ts`, `briefAdapter.ts`, `evidenceText.ts`)
+- `src/code/` — Read-only `ScanFs`, TypeScript `5.9.3` AST extractor/scanner, `faultline.codegraph/1` validator, Tarjan cycles / reach / hubs analysis, shared `allowedRoots` policy, CLI (`cli.ts`)
+- `src/server/` — `127.0.0.1` companion HTTP server (`server.ts`, `cli.ts`), worker-thread isolation (`worker.ts`), bounded lazy ZIP reader & `ZipScanFs` (`zipReader.ts`, `zipFs.ts`), SSRF connect-time checked GitHub archive fetcher (`github.ts`), notice framing (`notices.ts`)
+- `src/m3/` — Single-file browser workbench (`main.ts`, `controller.ts`, `codeMode.ts`, `codeGraphModel.ts`, `scanPanel.ts`, `serverClient.ts`, `helpDialog.ts`, `graphModel.ts`, `graphView.ts`, `mapLoader.ts`, `contrast.ts`, `briefAdapter.ts`, `evidenceText.ts`)
 - `src/m3b/` — Plain-text coding-agent brief (`brief.ts`) and owner contract checklist (`ownerPlan.ts`)
-- `src/m4/` — Read-only stdio MCP server (`server.ts`, `handlers.ts`, `whatifTool.ts`, `cli.ts`)
-- `tests/` — Automated test suites (`T1`–`T19`), hand-check expectations (`tests/expected/`), and 36-change regression snapshot (`tests/snapshots/`)
-- `fixtures/` — CH009 example result JSON and brief text
-- `docs/` — Product, architecture, data contract, rules, testing matrix, evaluation evidence, and open organizer questions
+- `src/m4/` — Read-only stdio MCP server (`server.ts`, `handlers.ts`, `whatifTool.ts`, `codeTools.ts`, `cli.ts`)
+- `scripts/` — Verification & release helpers (`verify.mjs`, `check-bundle.mjs`, `licenses.mjs`, `measure-scan.mjs`, `manual-github-scan.mjs`)
+- `tests/` — Automated test suites (`T1`–`T29`), hand-check expectations (`tests/expected/`), and 36-change regression snapshot (`tests/snapshots/`)
+- `fixtures/` — CH009 example result/brief and reproducible 15-file TypeScript sample project & codegraph
+- `docs/` — Product, architecture, data contract, rules, testing matrix (`08`), demo script (`09`), open organizer questions (`10`), codebase map (`12`), evaluation evidence (`13`), manual checks (`manual-checks.md`)
+- `RELEASE.md` — Final human release checklist before tagging or submitting
 
 ## Honest limits and open questions
 
-- **Open organizer questions**: Four rule and output-format questions remain unanswered (`docs/10-open-questions.md` — `Answers received: (none yet)`): R2 `Schema incompatible` first-hop mapping (`19..23` empty results; `22` under default `Data`), R5 `Degraded` vs `Uncertain` ranking (`4` changes and `14` labels depend on it), R5 root inclusion in `affected`, and expected output pair format.
-- **Host & browser verification**: On Dev's machine (Antigravity App `2.32.1`), `analyse_change` and `get_service_path` worked from the global config over stdio, while the MCP App side panel did not render. The browser view was opened over local HTTP on Dev's machine and passed. Unverified: MCP App side-panel rendering in App `2.34.0` or later, real OS clipboard paste across environments, and opening `dist/web/index.html` directly from `file://` on another machine.
+- **Open organizer questions**: Four rule and output-format questions remain unanswered in [docs/10-open-questions.md](docs/10-open-questions.md) (`Answers received: (none yet)`): `R2` `Schema incompatible` first-hop mapping (`19..23` empty results; `22` under default `Data`), `R5` `Degraded` vs `Uncertain` ranking (`4` changes and `14` labels depend on it), `R5` root inclusion in `affected`, and expected output pair format.
+- **Host & browser verification**: On Dev's machine (Antigravity App `2.32.1`), `analyse_change` and `get_service_path` worked from stdio while the MCP App side panel did not render. PR 3 verified static (`127.0.0.1:4175`) and served (`127.0.0.1:4174`) views in Playwright Chromium (`0` console/CSP errors, `>= 44px` mobile controls). Unverified: MCP App side-panel rendering in App `2.34.0` or later (optional bridge removed), real OS clipboard paste across environments, opening `dist/web/index.html` directly from `file://` across browsers, very large repositories, and workspace/project-reference monorepos.
 - **Batch export format**: Both CSV and JSON batch exports are **our assumption** (`docs/10-open-questions.md` question 4). In CSV exports only, cells starting with `=`, `+`, `-`, `@`, tab, or CR are prefixed with `'` to prevent spreadsheet formula injection (which changes literal cell text in CSV).
-- **Deadline & access**: Event deadline (Dev's notes: 9 AM Sunday 29 Nov) and whether organizers can open a private GitHub repository (`cynox-66/Team-SPD`) are unconfirmed. No `LICENSE` file is currently in the repository.
+- **Deadline, visibility & licence**: Event deadline and submission route are unconfirmed. Repository `cynox-66/Team-SPD` was observed `PRIVATE` on `2026-11-28`, and no `LICENSE` file is currently in the repository.
 
 ## Third-party libraries
 
-Locked versions are read from `package-lock.json` and licences from each installed `node_modules/<pkg>/package.json`. Node.js built-in modules (`node:crypto`, `node:fs`, `node:path`, `node:url`, `node:child_process`, `node:perf_hooks`, `node:test`, `node:assert`) are also used.
+Locked versions are read from `package-lock.json` and licences from each installed `node_modules/<pkg>/package.json`. Regenerate this table with `node scripts/licenses.mjs` (or validate against the licence allow-list with `node scripts/licenses.mjs --check`). Node.js built-in modules (`node:crypto`, `node:fs`, `node:path`, `node:url`, `node:child_process`, `node:perf_hooks`, `node:http`, `node:https`, `node:dns`, `node:net`, `node:zlib`, `node:worker_threads`, `node:test`, `node:assert`) are also used.
 
 | Package | Kind | Locked version | Licence (`package.json`) | Notes |
 | --- | --- | --- | --- | --- |
 | `@modelcontextprotocol/sdk` | runtime | `1.32.2` | `MIT` | MCP server and stdio/in-memory transports |
-| `cytoscape` | runtime | `3.35.0` | `MIT` | Interactive dependency graph rendering |
-| `jszip` | runtime | `3.10.2` | `(MIT OR GPL-3.0-or-later)` | Used under `MIT` (reading `.xlsx` zip archives in M1) |
+| `cytoscape` | runtime | `3.35.0` | `MIT` | Interactive dependency and focus import graph rendering |
+| `jszip` | runtime | `3.10.2` | `(MIT OR GPL-3.0-or-later)` | Used under MIT (reading .xlsx zip archives in M1 & building zips in tests) |
+| `typescript` | runtime | `5.9.3` | `Apache-2.0` | TypeScript compiler (`tsc`) and static JS/TS AST extractor (exact pin) |
 | `zod` | runtime | `4.6.7` | `MIT` | MCP tool input schema definitions |
 | `@types/cytoscape` | dev | `3.21.9` | `MIT` | TypeScript declarations for Cytoscape |
 | `@types/node` | dev | `20.19.43` | `MIT` | TypeScript declarations for Node.js built-ins |
 | `exceljs` | dev | `4.4.0` | `MIT` | Test fixture workbook generation in M1 tests |
 | `tsx` | dev | `4.23.15` | `MIT` | TypeScript execution helper (dev) |
-| `typescript` | runtime | `5.9.3` | `Apache-2.0` | TypeScript compiler (`tsc`) and static JS/TS AST extractor (exact pin) |
-| `vite` | dev | `8.4.0` | `MIT` | Browser bundler (`engines.node: ^20.19.0 \|\| >=22.12.0`) |
+| `vite` | dev | `8.4.0` | `MIT` | Browser bundler (`engines.node: ^20.19.0 || >=22.12.0`) |
 | `vite-plugin-singlefile` | dev | `2.3.4` | `MIT` | Inlines JS/CSS into single `dist/web/index.html` |
 
-`npm audit` summary (do not run `npm audit fix --force` and do not downgrade):
+`npm audit` summary (observed `2026-11-28`; do not run `npm audit fix --force` and do not downgrade `exceljs`):
 
 ```text
 # npm audit report
