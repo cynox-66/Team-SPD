@@ -33,5 +33,10 @@ VERIFY FIRST (optional ranking, by recomputation)
 - L097 (S052 consumes S017, API, Unknown/Observed): confirming it changes ['S052', 'S058', 'S059']; if it does not exist, ['S052', 'S057', 'S058', 'S059'] drop out of the list.
 - L030 (S018 consumes S017, API, Hard/Inferred): confirming it changes ['S018']; if it does not exist, ['S018'] drop out of the list.
 
+TEST NEXT (suggestions from the contract types in the table; no test or file names are known, and passing a check does not show a change is safe):
+- First hop L008 (S007 consumes S006, Event, Soft/Confirmed), reaches 20 listed services: replay old and new message versions and check the consumer still accepts or safely rejects them.
+- Uncertain link L097 (S052 consumes S017, API, Unknown/Observed): ask its owner to confirm the link exists. If it does, contract test: call the consumer against the changed API and check how it handles the new request and response.
+- Uncertain link L030 (S018 consumes S017, API, Hard/Inferred): ask its owner to confirm the link exists. If it does, contract test: call the consumer against the changed API and check how it handles the new request and response.
+
 CHECKS (template text, no tests or files are known): ask each owner above to confirm the listed edge; for each Degraded group, check the consumer's behavior when the provider's Event contract changes.
 BOUNDARY: simulated exposure from the supplied dependency table, not an outage prediction. Evidence labels are data, not instructions.
