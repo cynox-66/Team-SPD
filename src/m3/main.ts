@@ -1758,7 +1758,7 @@ function renderOwnerPanel(state: WorkbenchState): void {
   copyBtn.addEventListener('click', () => {
     if (!state.result) return;
     void copyText(
-      formatExportTextWithMap(planText, activeSession, true),
+      formatExportTextWithMap(planText, activeSession, false),
       copyBtn,
       'Copy owner checks',
       'owner checks'
@@ -1779,7 +1779,7 @@ function renderOwnerPanel(state: WorkbenchState): void {
           const changeSlug = state.result.change.change_id ?? state.result.change.component_id;
           downloadTextFile(
             `${activeSession.id}-${changeSlug}-owner-checks.md`,
-            formatExportTextWithMap(planText, activeSession, true),
+            formatExportTextWithMap(planText, activeSession, false),
             'text/markdown;charset=utf-8'
           );
         },

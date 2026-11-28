@@ -1,10 +1,10 @@
 # Draft message for organizers (Aadi to send)
 
-Hi organizers — Team SPD is building PS-04 ("Before It Breaks"). While implementing the scoring rules from the workbook's `Rules` sheet, we found four places where the pack is silent and different readings change the output. Could you clarify these so we align with the intended evaluation?
+Hi organizers — Team SPD is building PS-04 ("Before It Breaks"). While implementing the scoring rules from the workbook's `Rules` sheet, we found four places where the pack is silent and different readings change the output. Could you clarify these four questions so we align with the intended evaluation?
 
-1. **R2 (`Schema incompatible`)**: Which contract type or types (`API`, `Data`, `Event`, `Auth`) should `Schema incompatible` match on the first hop? (5 of the 36 practice changes use `Schema incompatible`; depending on the answer, the count of empty-downstream practice changes ranges from 19 to 23.)
-2. **R5 (`Degraded` vs `Uncertain` ranking)**: When multiple paths reach the same service, is `Degraded` ranked stronger or weaker than `Uncertain`? (4 practice changes and 14 affected-service labels differ depending on this order.)
-3. **R5 (Root service in affected output)**: Should the expected affected-service list include the changed service itself (which R5 labels `High`), or only downstream consumers?
-4. **Output serialization format**: Rules R4 and R5 define the risk labels, and the challenge book mentions comparing predicted `(component, risk)` pairs, without specifying a file format or column schema. Is there an expected JSON/CSV schema or filename for batch pair predictions?
+1. R2: which contract type or types does Schema incompatible reach on the first hop? Five of 36 practice changes are Schema; the number of empty results ranges 19 to 23 depending on the answer.
+2. R5: is Degraded stronger or weaker than Uncertain when ranking? 4 changes and 14 labels depend on it.
+3. R5: does the expected affected list include the changed service itself (R5 calls it High)? Our default is no.
+4. Output format: the labels are named in R4 and R5, but what file format or serialization is expected for predicted component and risk pairs? The challenge book says only that pairs are compared.
 
 Thank you!
