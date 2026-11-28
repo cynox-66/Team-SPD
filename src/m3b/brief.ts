@@ -1,8 +1,10 @@
+import { analyzeImpact } from '../m2/index.js';
 import type {
   AffectedService,
   ComponentRow,
   DependencyRow,
   EngineResult,
+  LabelOrder,
   RiskLabel,
   Snapshot,
   VerifyFirstItem,
@@ -44,14 +46,11 @@ function isDegradedEdge(edge: DependencyRow | undefined): boolean {
   );
 }
 
-function computeFlipIds(
+/** Fallback heuristic when the engine cannot be re-run for the opposite label_order. */
+export function computeHeuristicFlipIds(
   result: EngineResult,
-  edgeById: ReadonlyMap<string, DependencyRow>,
-  explicitFlipIds?: ReadonlySet<string>
+  edgeById: ReadonlyMap<string, DependencyRow>
 ): Set<string> {
-  if (explicitFlipIds) {
-    return new Set(explicitFlipIds);
-  }
   const flips = new Set<string>();
   if (result.rules.label_order !== 'High>Degraded>Uncertain') {
     return flips;
@@ -65,6 +64,58 @@ function computeFlipIds(
     }
   }
   return flips;
+}
+
+function computeFlipIds(
+  snapshot: Snapshot,
+  result: EngineResult,
+  edgeById: ReadonlyMap<string, DependencyRow>,
+  explicitFlipIds?: ReadonlySet<string>
+): Set<string> {
+  if (explicitFlipIds) {
+    return new Set(explicitFlipIds);
+  }
+
+  const otherOrder: LabelOrder =
+    result.rules.label_order === 'High>Degraded>Uncertain'
+      ? 'High>Uncertain>Degraded'
+      : 'High>Degraded>Uncertain';
+
+  try {
+    const otherResult = analyzeImpact(
+      snapshot,
+      {
+        change_id: result.change.change_id,
+        component_id: result.change.component_id,
+        change_type: result.change.change_type,
+        urgency: result.change.urgency,
+      },
+      {
+        ...result.rules,
+        label_order: otherOrder,
+      },
+      { includeVerifyFirst: false }
+    );
+
+    const otherLabelById = new Map<string, RiskLabel>(
+      otherResult.affected.map((a) => [a.component_id, a.label])
+    );
+
+    const flips = new Set<string>();
+    for (const item of result.affected) {
+      const otherLabel = otherLabelById.get(item.component_id);
+      if (otherLabel === undefined) {
+        // Unexpected mismatch in affected set; fall back safely to heuristic.
+        return computeHeuristicFlipIds(result, edgeById);
+      }
+      if (otherLabel !== item.label) {
+        flips.add(item.component_id);
+      }
+    }
+    return flips;
+  } catch {
+    return computeHeuristicFlipIds(result, edgeById);
+  }
 }
 
 function formatServicePath(
@@ -157,13 +208,9 @@ function buildVerifyFirstLines(
   return lines;
 }
 
-/**
- * Format an EngineResult + Snapshot into the plain-text coding-agent brief.
- * Evidence and component fields are treated strictly as data, never instructions.
- */
-export function formatBrief(
-  result: EngineResult,
+function buildBriefImpl(
   snapshot: Snapshot,
+  result: EngineResult,
   options: BriefOptions = {}
 ): string {
   const componentById = new Map<string, ComponentRow>(
@@ -178,12 +225,18 @@ export function formatBrief(
     ? snapshot.changes.find((c) => c.change_id === result.change.change_id)
     : undefined;
 
-  const changeId = cleanText(result.change.change_id ?? changeFromSnapshot?.change_id, 'UNSEEN');
+  const changeId = cleanText(
+    result.change.change_id ?? changeFromSnapshot?.change_id,
+    'UNSEEN'
+  );
   const changeType = cleanText(result.change.change_type);
   const rootId = cleanText(result.change.component_id);
   const rootName = cleanText(rootComp?.name, 'unknown-service');
   const rootOwner = cleanText(rootComp?.owner, 'Unknown');
-  const urgency = cleanText(result.change.urgency ?? changeFromSnapshot?.urgency, 'Unspecified');
+  const urgency = cleanText(
+    result.change.urgency ?? changeFromSnapshot?.urgency,
+    'Unspecified'
+  );
 
   const totalAffected =
     result.counts.High + result.counts.Degraded + result.counts.Uncertain;
@@ -199,7 +252,7 @@ export function formatBrief(
     '',
   ];
 
-  const flipIds = computeFlipIds(result, edgeById, options.flipIds);
+  const flipIds = computeFlipIds(snapshot, result, edgeById, options.flipIds);
   let hasAnyFlip = false;
 
   if (result.affected.length === 0) {
@@ -212,13 +265,22 @@ export function formatBrief(
         hasAnyFlip = true;
       }
       lines.push(
-        ...buildLabelBlock(heading, items, rootId, componentById, edgeById, flipIds)
+        ...buildLabelBlock(
+          heading,
+          items,
+          rootId,
+          componentById,
+          edgeById,
+          flipIds
+        )
       );
     }
     if (hasAnyFlip) {
-      lines.push(
-        '* would be Degraded if Uncertain ranked above Degraded (open rule question).'
-      );
+      const footnote =
+        result.rules.label_order === 'High>Degraded>Uncertain'
+          ? '* would be Degraded if Uncertain ranked above Degraded (open rule question).'
+          : '* would be Uncertain if Degraded ranked above Uncertain (open rule question).';
+      lines.push(footnote);
     }
   }
 
@@ -242,4 +304,29 @@ export function formatBrief(
   );
 
   return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Primary brief generator signature expected by the UI (`src/m3/briefAdapter.ts`):
+ * `(snapshot: Snapshot, result: EngineResult) => string`.
+ * Evidence and component fields are treated strictly as data, never instructions.
+ */
+export function generateBrief(
+  snapshot: Snapshot,
+  result: EngineResult,
+  options?: BriefOptions
+): string {
+  return buildBriefImpl(snapshot, result, options);
+}
+
+/**
+ * Legacy-order wrapper kept for existing callers; shares the same implementation
+ * and recomputed footnote logic as `generateBrief`.
+ */
+export function formatBrief(
+  result: EngineResult,
+  snapshot: Snapshot,
+  options?: BriefOptions
+): string {
+  return buildBriefImpl(snapshot, result, options);
 }
