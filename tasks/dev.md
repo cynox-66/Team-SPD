@@ -1,6 +1,6 @@
 # Dev Jaiswal (cynox-66): Engine lead, integration owner, final reviewer
 
-Initial assignment from Dev. Dev may change it; the change is made in `docs/06-ownership.md`.
+Proposed assignment for Dev's review. Dev may change it; the change is made in `docs/06-ownership.md`.
 
 ## You own
 - M1 workbook to snapshot script and load validation
