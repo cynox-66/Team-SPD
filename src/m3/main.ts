@@ -179,30 +179,40 @@ function riskPill(label: 'High' | 'Degraded' | 'Uncertain'): HTMLElement {
 }
 
 async function copyText(text: string, button: HTMLButtonElement): Promise<void> {
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
+  let copied = false;
+
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
       await navigator.clipboard.writeText(text);
-    } else {
-      const area = document.createElement('textarea');
-      area.value = text;
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.appendChild(area);
-      area.select();
-      document.execCommand('copy');
-      document.body.removeChild(area);
+      copied = true;
+    } catch {
+      copied = false;
     }
-    const prev = button.textContent ?? 'Copy brief';
-    button.textContent = 'Copied';
-    setTimeout(() => {
-      button.textContent = prev;
-    }, 1500);
-  } catch {
-    button.textContent = 'Copy failed';
-    setTimeout(() => {
-      button.textContent = 'Copy brief';
-    }, 1500);
   }
+
+  if (!copied) {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    try {
+      area.select();
+      copied = document.execCommand('copy') === true;
+    } catch {
+      copied = false;
+    } finally {
+      if (area.parentNode) {
+        area.parentNode.removeChild(area);
+      }
+    }
+  }
+
+  button.textContent = copied ? 'Copied' : 'Copy failed';
+  setTimeout(() => {
+    button.textContent = 'Copy brief';
+  }, 1500);
 }
 
 function renderHeaderMeta(state: WorkbenchState): void {
