@@ -87,6 +87,21 @@ export function parseAndValidateUploadedMap(
     };
   }
 
+  if (
+    typeof parsed === 'object' &&
+    parsed !== null &&
+    !Array.isArray(parsed) &&
+    (parsed as Record<string, unknown>).schema === 'faultline.codegraph/1'
+  ) {
+    return {
+      ok: false,
+      headline: `Wrong map type for Service map ("${fileName}").`,
+      lines: ['This looks like a codegraph. Switch to Codebase map.'],
+      moreCount: 0,
+      truncated: false,
+    };
+  }
+
   const res = validateSnapshotObject(parsed);
   if (!res.ok) {
     const formatted = formatLoadErrorList(res.errors, res.truncated, 20);

@@ -279,6 +279,7 @@ export async function scanCodebase(
   };
 
   let truncated = false;
+  let stopProcessing = false;
   let totalBytesRead = 0;
   let dirEntriesVisited = 0;
   let resolverCalls = 0;
@@ -291,15 +292,22 @@ export async function scanCodebase(
 
   const unsupportedExtCounts = new Map<string, number>();
 
+  const markTruncated = (capLabel: string): void => {
+    truncated = true;
+    addWarning(`Scan stopped early: ${capLabel}.`);
+  };
+
   const checkStop = (capLabel?: string): boolean => {
-    if (truncated) return true;
+    if (stopProcessing) return true;
     if (options.signal?.aborted) {
       truncated = true;
+      stopProcessing = true;
       addWarning('Scan stopped early: aborted by caller signal.');
       return true;
     }
     if (nowFn() - startMs >= limits.scan_deadline_ms) {
       truncated = true;
+      stopProcessing = true;
       addWarning(
         `Scan stopped early: cooperative deadline of ${limits.scan_deadline_ms}ms reached.`
       );
@@ -307,14 +315,14 @@ export async function scanCodebase(
     }
     if (totalBytesRead >= limits.max_total_bytes_read) {
       truncated = true;
+      stopProcessing = true;
       addWarning(
         `Scan stopped early: max_total_bytes_read (${limits.max_total_bytes_read}) reached.`
       );
       return true;
     }
     if (capLabel) {
-      truncated = true;
-      addWarning(`Scan stopped early: ${capLabel}.`);
+      markTruncated(capLabel);
       return true;
     }
     return false;
@@ -419,8 +427,9 @@ export async function scanCodebase(
 
   let dirsProcessed = 0;
   let entriesSinceCheck = 0;
+  let discoveryStopped = false;
 
-  while (queue.length > 0) {
+  while (queue.length > 0 && !discoveryStopped) {
     if (checkStop()) break;
 
     const dir = queue.shift()!;
@@ -437,10 +446,14 @@ export async function scanCodebase(
       entriesSinceCheck += 1;
       if (entriesSinceCheck >= 200) {
         entriesSinceCheck = 0;
-        if (checkStop()) break;
+        if (checkStop()) {
+          discoveryStopped = true;
+          break;
+        }
       }
       if (dirEntriesVisited > limits.max_dir_entries) {
-        checkStop(`max_dir_entries (${limits.max_dir_entries}) reached`);
+        markTruncated(`max_dir_entries (${limits.max_dir_entries}) reached`);
+        discoveryStopped = true;
         break;
       }
 
@@ -515,7 +528,8 @@ export async function scanCodebase(
       }
 
       if (discoveredFiles.length >= limits.max_files) {
-        checkStop(`max_files (${limits.max_files}) reached`);
+        markTruncated(`max_files (${limits.max_files}) reached`);
+        discoveryStopped = true;
         break;
       }
 
