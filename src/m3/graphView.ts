@@ -220,7 +220,7 @@ export class DependencyGraphView {
         {
           selector: '.dimmed',
           style: {
-            'opacity': 0.62,
+            'opacity': 0.72,
           },
         },
         {

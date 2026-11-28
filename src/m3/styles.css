@@ -2153,3 +2153,50 @@ body {
 .map-switch-slot:empty {
   display: none;
 }
+
+/* Native controls (select, checkbox, scrollbars) follow the dark palette */
+:root {
+  color-scheme: dark;
+  accent-color: var(--accent);
+}
+
+/* Fix: primary buttons must keep the accent fill (the pill .btn rule above resets background) */
+.btn.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.btn.btn-primary:disabled {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+/* Hit areas: 44px on touch and narrow screens, 32px minimum with a mouse */
+.mode-tab,
+.filter-pill,
+.segmented button,
+[role="tab"] {
+  min-height: 32px;
+}
+
+@media (pointer: coarse), (max-width: 820px) {
+  .btn,
+  .mode-tab,
+  .filter-pill,
+  .segmented button,
+  [role="tab"],
+  .field select,
+  .field input[type="text"],
+  .search-input {
+    min-height: 44px;
+  }
+}
