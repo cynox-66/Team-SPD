@@ -8,6 +8,7 @@ import {
 } from '../m1/snapshotValidate.js';
 import { analyzeImpact } from '../m2/index.js';
 import { generateBrief } from '../m3b/brief.js';
+import { buildOwnerPlan, formatOwnerPlan } from '../m3b/ownerPlan.js';
 import type {
   ChangeInput,
   ComponentRow,
@@ -32,6 +33,7 @@ export interface AnalyseChangeArgs {
   label_order?: LabelOrder;
   root_listed_in_affected?: boolean;
   include_verify_first?: boolean;
+  include_owner_plan?: boolean;
 }
 
 export interface GetServicePathArgs {
@@ -222,7 +224,11 @@ export function handleAnalyseChange(
   const result = analyzeImpact(snapshot, change, rules, {
     includeVerifyFirst: args.include_verify_first ?? true,
   });
-  const text = generateBrief(snapshot, result);
+  let text = generateBrief(snapshot, result);
+  if (args.include_owner_plan === true) {
+    const planText = formatOwnerPlan(buildOwnerPlan(snapshot, result));
+    text = `${text}\n${planText}`;
+  }
 
   assertWithinSizeLimit({ text, structured: result });
   return { text, structured: result };
