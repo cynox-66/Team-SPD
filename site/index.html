@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Faultline: see what a change can break before you make it</title><meta name="description" content="Read-only change-risk maps for service dependencies and JS/TS codebases.">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/site.css"></head><body>
+<a class="sr" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7 7l4 10M17 7l-4 10M7.5 6h9"/></svg>Faultline</a>
+<nav aria-label="Main"><a href="/#use" aria-current="page">Ways to use</a><a href="/#maps">Two maps</a><a href="/setup">Mac + Antigravity setup</a><a class="btn small" href="/app/">Open Faultline</a></nav>
+</div></header><main id="main">
+<div class="hero"><div class="wrap herogrid"><div>
+<h1>See what a change can break, before you make it.</h1>
+<p class="lead">Faultline turns a dependency table or a JavaScript/TypeScript repo into a map you can click through. Pick a thing you plan to change and see who depends on it, and by which path.</p>
+<div class="btns"><a class="btn" href="/app/">Open Faultline</a><a class="btn alt" href="/setup">Set up on a Mac</a></div>
+<p class="fine">Runs in your browser. Read-only. Your uploaded files stay on your machine.</p></div>
+<svg class="art" viewBox="0 0 360 280" role="img" aria-label="Illustration of a dependency graph where one changed node highlights the nodes that depend on it">
+<g stroke="#cbd5e1" stroke-width="2" fill="none"><path d="M60 60L150 120M60 200L150 120M150 120L250 70M150 120L250 190M250 70L320 120M250 190L320 120M250 190L300 250"/></g>
+<g stroke="#991b1b" stroke-width="3" fill="none"><path d="M150 120L250 70M250 70L320 120"/></g>
+<g stroke="#92400e" stroke-width="3" stroke-dasharray="6 5" fill="none"><path d="M150 120L250 190"/></g>
+<circle cx="150" cy="120" r="16" fill="#0f172a"/><circle cx="250" cy="70" r="13" fill="#fee2e2" stroke="#991b1b" stroke-width="3"/><circle cx="320" cy="120" r="13" fill="#fee2e2" stroke="#991b1b" stroke-width="3"/><circle cx="250" cy="190" r="13" fill="#fef3c7" stroke="#92400e" stroke-width="3"/>
+<circle cx="60" cy="60" r="11" fill="#fff" stroke="#94a3b8" stroke-width="2"/><circle cx="60" cy="200" r="11" fill="#fff" stroke="#94a3b8" stroke-width="2"/><circle cx="300" cy="250" r="11" fill="#fff" stroke="#94a3b8" stroke-width="2"/>
+<text x="150" y="156" text-anchor="middle" font-size="13" font-family="sans-serif" fill="#0f172a">changed</text></svg>
+</div></div>
+
+<section id="use"><div class="wrap"><h2>Four ways to use it</h2>
+<p class="sub">Start in the browser. Use the other routes when you want to scan your own code or plug it into a coding agent.</p>
+<div class="grid two">
+<div class="card"><span class="tag ok">Available</span><h3>1. Browser workbench</h3><p>Open the app, explore the built-in PS-04 service map or a sample codebase, or load your own snapshot or <code class="i">codegraph.json</code> file.</p><p>Files you load are checked in your browser and are not uploaded.</p><a class="btn small" href="/app/">Open the workbench</a></div>
+<div class="card" id="hosted-card"><span class="tag warn" id="hosted-tag">Checking</span><h3>2. Scan a public GitHub repo</h3><p>Paste a public github.com URL in the workbench and get a code map of its JS/TS files.</p><p id="hosted-status" class="status" role="status">Checking whether hosted scanning is switched on.</p><a class="btn small alt" href="/app/">Go to the scan panel</a></div>
+<div class="card"><span class="tag ok">Available</span><h3>3. Scan a folder on your Mac</h3><p>Run the local companion server. It binds to 127.0.0.1 and reads only folders you allow with <code class="i">--allow-root</code>. A website cannot do this for you, so your code never leaves your machine.</p><div class="code"><pre>npm run serve -- --allow-root .</pre><button type="button">Copy</button></div></div>
+<div class="card"><span class="tag ok">Available</span><h3>4. Use it from Antigravity (MCP)</h3><p>Six read-only tools: three for the service map, three for a codebase scan. You add one entry to your MCP config by hand.</p><a class="btn small alt" href="/setup">Follow the Mac setup</a></div>
+</div></div></section>
+
+<section id="maps"><div class="wrap"><h2>Two maps, two different questions</h2>
+<p class="sub">They answer different things and are kept apart on purpose.</p>
+<div class="grid">
+<div class="card"><h3>Service map</h3><p>Uses the supplied PS-04 table: 60 services, 107 dependencies. Pick a change and see which services sit downstream, labelled <strong>High</strong>, <strong>Degraded</strong> or <strong>Uncertain</strong>, with the strongest path and the weakest link.</p><p>Labels show simulated risk exposure under stated rules. They are not outage predictions, and an empty result does not mean safe.</p></div>
+<div class="card"><h3>Codebase map</h3><p>Reads JS and TS files and draws who imports whom. Pick a file and see everything that would be touched by changing it, walking the imports backwards.</p><p>It is a static import graph. It does not follow dynamic imports, bundler aliases or other languages, and says so in the coverage summary.</p></div>
+</div></div></section>
+
+<section><div class="wrap"><h2>What it will and will not do</h2>
+<div class="tablewrap"><table><thead><tr><th>Does</th><th>Does not</th></tr></thead><tbody>
+<tr><td>Read files and build a map in memory</td><td>Run, install or build the code it scans</td></tr>
+<tr><td>Show every edge and the evidence behind it</td><td>Predict real outages or claim something is safe</td></tr>
+<tr><td>Work offline as a single HTML file</td><td>Send your uploaded files anywhere</td></tr>
+<tr><td>Scan public GitHub repos when hosted scanning is on</td><td>Scan private repos or read folders from a website</td></tr>
+</tbody></table></div></div></section>
+
+<section><div class="wrap"><div class="card"><span class="tag warn">In progress</span><h3>Shareable scan results</h3><p>We are working on saving a public-repo scan so you can send a link that reopens it without rescanning. It is not live yet. This page will say so when it is.</p></div></div></section>
+</main><footer><div class="wrap">
+<p><strong>Faultline</strong> by Team SPD. Built for Innovedam 2026, problem statement PS-04 "Before It Breaks".</p>
+<p>Read-only. Faultline never executes scanned code, never runs <code class="i">npm install</code> on it, and does not predict outages.</p>
+<p>No cookies, no analytics, no external scripts or fonts on this site.</p>
+</div></footer><script src="/site.js"></script></body></html>
