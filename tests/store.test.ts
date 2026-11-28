@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SHARE_LIMITS,
+  SCAN_RATE_STATEMENT,
   MAX_SHARE_PAYLOAD_BYTES,
   SHARE_INSERT_STATEMENT,
   buildCacheKey,
@@ -126,31 +127,47 @@ describe('ip hashing and rate buckets', () => {
   });
 });
 
+const TEST_LIMITS = { scanPerIpPerMinute: 3, scanPerIpPerHour: 15, scanGlobalPerHour: 100, scanGlobalPerDay: 500, scanGlobalTotal: 1000, readPerIpPerMinute: 120 };
+
 describe('rate decisions', () => {
-  const limits = { scanPerIpPerMinute: 3, scanPerIpPerHour: 15, scanGlobalPerHour: 100, scanGlobalPerDay: 500, readPerIpPerMinute: 120 };
+  const limits = { scanPerIpPerMinute: 3, scanPerIpPerHour: 15, scanGlobalPerHour: 100, scanGlobalPerDay: 500, scanGlobalTotal: 1000, readPerIpPerMinute: 120 };
   const now = new Date('2026-11-29T00:15:30Z');
 
+  it('denies once the non-resetting total budget is spent, before any window limit', () => {
+    const d = decideScanRate({ ipMinute: 1, ipHour: 1, globalHour: 1, globalDay: 1, globalTotal: 1001 }, limits, now);
+    assert.equal(d.allowed, false);
+    if (!d.allowed) assert.equal(d.reason, 'global_total');
+    assert.equal(decideScanRate({ ipMinute: 1, ipHour: 1, globalHour: 1, globalDay: 1, globalTotal: 1000 }, limits, now).allowed, true);
+  });
+
+  it('ships the conservative defaults and keeps the total budget out of the swept table', () => {
+    assert.equal(SHARE_LIMITS.scanGlobalTotal, 20);
+    assert.ok(SHARE_LIMITS.scanGlobalPerDay <= 20);
+    assert.ok(SCAN_RATE_STATEMENT.includes("INSERT INTO faultline_budget"));
+    assert.ok(!SCAN_RATE_STATEMENT.includes("faultline_rate WHERE bucket"));
+  });
+
   it('allows when all counters are within limits', () => {
-    assert.deepEqual(decideScanRate({ ipMinute: 3, ipHour: 15, globalHour: 100, globalDay: 500 }, limits, now), { allowed: true });
+    assert.deepEqual(decideScanRate({ ipMinute: 3, ipHour: 15, globalHour: 100, globalDay: 500, globalTotal: 1 }, limits, now), { allowed: true });
   });
 
   it('denies per-IP minute first with seconds until the next minute', () => {
-    const d = decideScanRate({ ipMinute: 4, ipHour: 1, globalHour: 1, globalDay: 1 }, limits, now);
+    const d = decideScanRate({ ipMinute: 4, ipHour: 1, globalHour: 1, globalDay: 1, globalTotal: 1 }, limits, now);
     assert.deepEqual(d, { allowed: false, reason: 'ip_minute', retryAfterSeconds: 30 });
   });
 
   it('denies per-IP hour with seconds until the next hour', () => {
-    const d = decideScanRate({ ipMinute: 1, ipHour: 16, globalHour: 1, globalDay: 1 }, limits, now);
+    const d = decideScanRate({ ipMinute: 1, ipHour: 16, globalHour: 1, globalDay: 1, globalTotal: 1 }, limits, now);
     assert.deepEqual(d, { allowed: false, reason: 'ip_hour', retryAfterSeconds: 2670 });
   });
 
   it('denies on the global hour budget', () => {
-    const d = decideScanRate({ ipMinute: 1, ipHour: 1, globalHour: 101, globalDay: 1 }, limits, now);
+    const d = decideScanRate({ ipMinute: 1, ipHour: 1, globalHour: 101, globalDay: 1, globalTotal: 1 }, limits, now);
     assert.deepEqual(d, { allowed: false, reason: 'global_hour', retryAfterSeconds: 2670 });
   });
 
   it('denies on the global day budget with seconds until the next UTC day', () => {
-    const d = decideScanRate({ ipMinute: 1, ipHour: 1, globalHour: 1, globalDay: 501 }, limits, now);
+    const d = decideScanRate({ ipMinute: 1, ipHour: 1, globalHour: 1, globalDay: 501, globalTotal: 1 }, limits, now);
     assert.deepEqual(d, { allowed: false, reason: 'global_day', retryAfterSeconds: 86400 - 15 * 60 - 30 });
   });
 });
@@ -162,7 +179,7 @@ describe('checkScanRate', () => {
     const { sql, calls } = createFakeSql([
       { match: 'INSERT INTO faultline_rate', rows: [{ ip_minute: 1, ip_hour: 5, global_hour: 42, global_day: 42 }] },
     ]);
-    const d = await checkScanRate(sql, 'iphash', SHARE_LIMITS, now);
+    const d = await checkScanRate(sql, 'iphash', TEST_LIMITS, now);
     assert.deepEqual(d, { allowed: true });
     assert.equal(calls.length, 1);
     const params = calls[0].params;
@@ -180,7 +197,7 @@ describe('checkScanRate', () => {
     const { sql } = createFakeSql([
       { match: 'INSERT INTO faultline_rate', rows: [{ ip_minute: 1, ip_hour: 1, global_hour: 500, global_day: 1 }] },
     ]);
-    const d = await checkScanRate(sql, 'iphash', SHARE_LIMITS, now);
+    const d = await checkScanRate(sql, 'iphash', TEST_LIMITS, now);
     assert.equal(d.allowed, false);
     if (!d.allowed) assert.equal(d.reason, 'global_hour');
   });
@@ -189,7 +206,7 @@ describe('checkScanRate', () => {
     const { sql } = createFakeSql([
       { match: 'INSERT INTO faultline_rate', rows: [], error: new Error('connection refused') },
     ]);
-    await assert.rejects(() => checkScanRate(sql, 'iphash', SHARE_LIMITS, now), StoreUnavailableError);
+    await assert.rejects(() => checkScanRate(sql, 'iphash', TEST_LIMITS, now), StoreUnavailableError);
   });
 });
 
@@ -250,8 +267,8 @@ describe('createShare', () => {
     assert.equal(insert.params[4], `faultline-share/1|owner/some-repo|${SHA}|hosted-caps-v1`);
     assert.equal(insert.params[6], Buffer.byteLength(BASE_INPUT.graphJson, 'utf8'));
     assert.equal(insert.params[8], 'faultline-share/1');
-    assert.equal(insert.params[10], 2_000); // row cap in the same statement
-    assert.equal(insert.params[11], 256 * 1024 * 1024); // byte cap in the same statement
+    assert.equal(insert.params[10], 200); // row cap in the same statement
+    assert.equal(insert.params[11], 128 * 1024 * 1024); // byte cap in the same statement
     // eviction runs inside the insert statement and counts this row's own bytes
     assert.ok(insert.text.includes('evict_rows'));
     assert.ok(insert.text.includes('evict_bytes'));
