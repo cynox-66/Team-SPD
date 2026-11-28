@@ -7,20 +7,26 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc",
-    "test": "npm run build && node --test dist/tests",
+    "build:web": "vite build",
+    "dev:web": "vite",
+    "test": "npm run build && npm run build:web && node --test dist/tests/*.test.js",
     "snapshot": "node dist/src/m1/cli.js",
     "analyze": "node dist/src/m2/cli.js",
     "mcp": "node dist/src/m4/cli.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "cytoscape": "^3.35.0",
     "jszip": "^3.10.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/cytoscape": "^3.21.9",
     "@types/node": "^20.17.0",
     "exceljs": "^4.4.0",
     "tsx": "^4.19.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vite": "^8.4.0",
+    "vite-plugin-singlefile": "^2.3.4"
   }
 }
