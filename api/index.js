@@ -8,8 +8,24 @@ const env = process.env;
 // Off unless explicitly switched on, and even then only with a durable shared gate.
 // There is no non-durable escape hatch in this entry point.
 const githubEnabled = env.FAULTLINE_HOSTED_GITHUB === 'on';
+// Durable Neon-backed gate. Without both DATABASE_URL and FAULTLINE_IP_SALT there is no gate and
+// the scanner stays off. The store is loaded lazily; any failure throws, which the handler maps to 503.
 let gate;
-// TODO(neon): construct the durable Neon gate here when the store patch is integrated.
+if (env.DATABASE_URL && env.FAULTLINE_IP_SALT) {
+  let sqlPromise;
+  gate = {
+    durable: true,
+    async check(clientKey) {
+      const store = await import('../dist/src/server/store.js');
+      sqlPromise ??= import('../dist/src/server/neonClient.js').then((m) => m.createNeonSql(env.DATABASE_URL));
+      const sql = await sqlPromise;
+      const d = await store.checkScanRate(sql, store.hashClientIp(clientKey, env.FAULTLINE_IP_SALT));
+      if (d.allowed) return { ok: true };
+      if (d.reason === 'global_total') return { ok: false, budgetExhausted: true };
+      return { ok: false, retryAfterSeconds: d.retryAfterSeconds };
+    },
+  };
+}
 
 const handler = createHostedHandler({
   githubEnabled,
