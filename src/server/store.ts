@@ -133,7 +133,7 @@ export function newShareId(rand: () => Buffer = () => crypto.randomBytes(SHARE_I
 
 /** Public path for a share; the hosted API turns this into an absolute URL from its own origin. */
 export function sharePath(id: string): string {
-  return `/s/${id}`;
+  return `/app/?share=${id}`;
 }
 
 export function normalizeRepo(repo: string): string {
@@ -298,10 +298,10 @@ const EVICT_ROW_EXCESS = `DELETE FROM faultline_shares WHERE id IN (
 
 const EVICT_BYTE_EXCESS = `DELETE FROM faultline_shares WHERE id IN (
   SELECT id FROM (
-    SELECT id, SUM(payload_bytes) OVER (ORDER BY created_at ASC, id ASC) AS running
+    SELECT id, payload_bytes, SUM(payload_bytes) OVER (ORDER BY created_at ASC, id ASC) AS running
     FROM faultline_shares
   ) t
-  WHERE t.running <= GREATEST(0, (SELECT COALESCE(SUM(payload_bytes), 0) FROM faultline_shares) - $1)
+  WHERE t.running - t.payload_bytes < GREATEST(0, (SELECT COALESCE(SUM(payload_bytes), 0) FROM faultline_shares) - $1)
 )`;
 
 /**
@@ -329,6 +329,9 @@ export async function createShare(
 
   const repo = normalizeRepo(input.repo);
   const cacheKey = buildCacheKey(repo, input.commitSha ?? null, input.limitsSignature);
+
+  // Expired rows must go before lookup/insert: the unique cache_key index still sees them.
+  await run(sql, SWEEP_EXPIRED_SHARES, []);
 
   if (cacheKey) {
     const hit = await run(sql, SHARE_CACHE_LOOKUP_STATEMENT, [cacheKey]);
@@ -364,12 +367,24 @@ export async function createShare(
     return { status: 'cache_hit', id: existing, path: sharePath(existing) };
   }
 
-  await run(sql, SWEEP_EXPIRED_SHARES, []);
-  await run(sql, SWEEP_EXPIRED_RATES, []);
-  await run(sql, EVICT_ROW_EXCESS, [maxRows]);
-  await run(sql, EVICT_BYTE_EXCESS, [maxBytes]);
+  // Housekeeping is best effort: the share already exists, so a failure here must not fail the scan.
+  for (const [text, params] of [
+    [SWEEP_EXPIRED_RATES, []],
+    [EVICT_ROW_EXCESS, [maxRows]],
+    [EVICT_BYTE_EXCESS, [maxBytes]],
+  ] as Array<[string, unknown[]]>) {
+    try {
+      await run(sql, text, params);
+    } catch {
+      /* ignored; next write retries */
+    }
+  }
 
   return { status: 'created', id: finalId, path: sharePath(finalId) };
+}
+
+function toIso(v: unknown): string {
+  return v instanceof Date ? v.toISOString() : String(v);
 }
 
 /**
@@ -388,8 +403,8 @@ export async function getShare(sql: Sql, id: string): Promise<StoredShare | null
     commitSha: row.commit_sha == null ? null : String(row.commit_sha),
     scannerVersion: String(row.scanner_version),
     schemaVersion: String(row.schema_version),
-    createdAt: String(row.created_at),
-    expiresAt: String(row.expires_at),
+    createdAt: toIso(row.created_at),
+    expiresAt: toIso(row.expires_at),
     payload: row.payload,
   };
 }
