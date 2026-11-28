@@ -30,13 +30,26 @@ git clone --depth 1 https://github.com/cynox-66/Team-SPD.git faultline
 | Tool | Command | Status |
 | --- | --- | --- |
 | Claude Code | the two commands above, or `/plugin marketplace add ./faultline` after cloning | Installed from the GitHub branch in a clean profile and the MCP server connected, with Claude Code 2.1.332. A model tool call was not run. |
-| Antigravity | `agy plugin validate --strict ./faultline/plugins/faultline` then `agy plugin install ./faultline/plugins/faultline` | Follows the documented plugin format. Not yet run in Antigravity. |
+| Antigravity | `agy plugin validate --strict ./faultline/plugins/faultline` then `agy plugin install ./faultline/plugins/faultline` | Antigravity CLI 1.5.19: validation passes and the install adds 1 skill and 1 MCP server. Not tested: the Antigravity App or IDE, and a live tool call (needs a Google sign-in). Installing from a GitHub URL is untested. |
 | Codex | `codex mcp add faultline -- node "$PWD/faultline/plugins/faultline/dist/src/m4/cli.mjs"` | Config entry created with Codex 0.172.0. A live tool call was not run. |
 | Any MCP client | Run `node faultline/plugins/faultline/dist/src/m4/cli.mjs` as a stdio server | Smoke-tested from an empty folder: 6 tools listed, a change analysed, a folder scanned. |
 
 The plugin includes a short skill that tells the agent when to call each tool and how to word the results. A skill is only instructions. The tools come from the MCP server in the same plugin.
 
-To let the codebase tools scan a folder, set `FAULTLINE_ALLOWED_ROOTS` for the server to that folder. Without it only the service map tools work. Nothing is written to disk.
+### Scanning your own folders
+
+The plugin starts with no folder allowed, so only the service map tools work. To let the codebase tools read one folder, add a second server entry that sets `FAULTLINE_ALLOWED_ROOTS` (replace the two paths):
+
+```sh
+# Claude Code
+claude mcp add faultline-scan --scope user -e FAULTLINE_ALLOWED_ROOTS=/path/to/project -- node /path/to/faultline/plugins/faultline/dist/src/m4/cli.mjs
+# Antigravity
+agy mcp add -e FAULTLINE_ALLOWED_ROOTS=/path/to/project faultline-scan node /path/to/faultline/plugins/faultline/dist/src/m4/cli.mjs
+# Codex
+codex mcp add --env FAULTLINE_ALLOWED_ROOTS=/path/to/project faultline-scan -- node /path/to/faultline/plugins/faultline/dist/src/m4/cli.mjs
+```
+
+Checked: each command writes the entry (Claude Code and Antigravity CLI with `mcp list`, Codex in `config.toml`), Claude Code connects to it, and the server scanned a folder through `FAULTLINE_ALLOWED_ROOTS` in the smoke test. Nothing is written to disk by Faultline.
 
 ### What you get back
 

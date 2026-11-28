@@ -19,7 +19,7 @@ describe('prebuilt plugin bundle (plugins/faultline)', () => {
     assert.equal(ag.version, cl.version);
     assert.equal(mk.plugins[0].source, './plugins/faultline');
     assert.ok(fs.existsSync(path.join(plug, ag.logo)));
-    for (const f of ['mcp_config.json', '.mcp.json']) {
+    for (const f of ['mcp_config.json', 'claude-mcp.json']) {
       const cfg = readJson(path.join(plug, f));
       assert.equal(cfg.mcpServers.faultline.command, 'node');
       assert.match(cfg.mcpServers.faultline.args[0], /\/dist\/src\/m4\/cli\.mjs$/);
