@@ -1651,9 +1651,163 @@ body {
   word-break: break-all;
 }
 
+/* Mobile 44px touch targets & code-scan / help-dialog styles */
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.code-scan-panel {
+  padding: 10px 20px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.code-scan-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.code-scan-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+
+.code-scan-tabs button[aria-selected="true"] {
+  background: var(--text-primary);
+  color: #ffffff;
+  border-color: var(--text-primary);
+}
+
+.code-scan-right-controls,
+.code-scan-utilities {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.code-scan-tab-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.code-scan-form-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.code-scan-input {
+  flex: 1 1 260px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+}
+
+.code-scan-input:disabled,
+.code-compact-select:disabled {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.code-scan-disabled-note {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--code-warn-border);
+  background: var(--code-warn-bg);
+  color: var(--code-warn-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.code-scan-privacy {
+  margin: 0;
+  font-size: 0.77rem;
+  color: var(--text-muted);
+}
+
+.code-scan-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--code-info-border);
+  background: var(--code-info-bg);
+  color: var(--code-info-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.help-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.help-dialog {
+  width: min(680px, 100%);
+  max-height: 85vh;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 16px 20px;
+}
+
+.help-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.help-section h3 {
+  margin: 0 0 4px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.help-section p,
+.help-list {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.help-list {
+  padding-left: 18px;
+}
+
 @media (max-width: 600px) {
   .code-disclaimer-bar,
-  .code-coverage-slot {
+  .code-coverage-slot,
+  .code-scan-panel {
     padding-left: 12px;
     padding-right: 12px;
   }
@@ -1662,5 +1816,56 @@ body {
   .map-switch-banner {
     margin-left: 12px;
     margin-right: 12px;
+  }
+
+  .btn,
+  .mode-tab,
+  .segmented button,
+  .filter-pill,
+  .code-scan-input,
+  .code-compact-select,
+  .code-search-input,
+  .code-toggle {
+    min-height: 44px;
+  }
+
+  .code-link-btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 4px;
+  }
+
+  /* Every control reaches 44 x 44 CSS px on phones (checked in both dimensions). */
+  .btn-sm {
+    min-width: 44px;
+  }
+
+  select,
+  .search-input,
+  .batch-actions select {
+    min-height: 44px;
+    height: auto;
+  }
+
+  .rule-option,
+  .code-check-label {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 4px;
+  }
+
+  .rule-option input[type="checkbox"],
+  .rule-option input[type="radio"],
+  .code-check-label input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
+
+  .collapsible-summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
   }
 }

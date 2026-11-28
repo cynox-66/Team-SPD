@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 import {
   createBuiltInCodeSession,
   createBuiltInServiceSession,
+  createServerCodeSession,
   formatMapHeaderChip,
+  hasIncompleteScanNotice,
+  INCOMPLETE_SCAN_PREFIX,
 } from '../src/core/mapSession.js';
 import { imports } from '../src/code/analyze.js';
 import { nodeFs } from '../src/code/fs.js';
@@ -21,6 +24,12 @@ import {
 } from '../src/m3/codeGraphModel.js';
 import { contrastRatio, extractCssRootVars } from '../src/m3/contrast.js';
 import { parseAndValidateUploadedMap } from '../src/m3/mapLoader.js';
+import { formatScanAge } from '../src/m3/scanPanel.js';
+import {
+  validateCapabilitiesPayload,
+  validateServerScanEnvelope,
+} from '../src/m3/serverClient.js';
+import { attachServerNoticesToGraph } from '../src/server/notices.js';
 import type { Snapshot } from '../src/types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -153,6 +162,7 @@ describe('T24 Web Codebase mode model, wrong-mode guidance, import-graph boundar
       'src/code/extract.ts',
       'src/code/fs.ts',
       'src/code/cli.ts',
+      'src/code/allowedRoots.ts',
     ]);
 
     const m3Files = graph.files.filter((f) => f.id.startsWith('src/m3/')).map((f) => f.id);
@@ -163,7 +173,7 @@ describe('T24 Web Codebase mode model, wrong-mode guidance, import-graph boundar
       const reachable = imports(graph, m3File, { depth: 50, includeTypeOnly: true, includeDynamic: true });
       for (const item of reachable.items) {
         assert.equal(
-          forbiddenForM3.has(item.id),
+          forbiddenForM3.has(item.id) || item.id.startsWith('src/server/'),
           false,
           `Browser module ${m3File} transitively reaches Node-only module ${item.id} via ${item.path.join(' -> ')}`
         );
@@ -199,10 +209,13 @@ describe('T24 Web Codebase mode model, wrong-mode guidance, import-graph boundar
       );
     }
 
-    // Verify dist/web/index.html bundle safety (Gate G6)
+    // Verify dist/web/index.html bundle safety (Gate G6 / G8)
     const html = fs.readFileSync(path.join(repoRoot, 'dist/web/index.html'), 'utf8');
     assert.equal(html.includes('createSourceFile'), false, 'Bundle must not contain createSourceFile');
     assert.equal(html.includes('node:crypto'), false, 'Bundle must not contain node:crypto');
+    assert.equal(html.includes('child_process'), false, 'Bundle must not contain child_process');
+    assert.equal(html.includes('codeload'), false, 'Bundle must not contain codeload');
+    assert.equal(html.includes('worker_threads'), false, 'Bundle must not contain worker_threads');
     assert.equal(html.includes('externalized'), false, 'Bundle must not contain Vite externalized warning');
 
     t.diagnostic(
@@ -228,6 +241,89 @@ describe('T24 Web Codebase mode model, wrong-mode guidance, import-graph boundar
     }
   });
 
+  it('validates server scan envelopes, capabilities, scan age / 24h staleness, and INCOMPLETE SCAN markers', () => {
+    const validEnv = validateServerScanEnvelope({
+      graph: sampleCodeGraph,
+      notices: [],
+      incomplete: false,
+    });
+    assert.equal(validEnv.ok, true);
+
+    // Extra or missing keys rejected with exact 'unexpected server response'
+    const extraKey = validateServerScanEnvelope({
+      graph: sampleCodeGraph,
+      notices: [],
+      incomplete: false,
+      extra: true,
+    });
+    assert.deepEqual(extraKey, { ok: false, message: 'unexpected server response' });
+    assert.deepEqual(validateServerScanEnvelope(null), {
+      ok: false,
+      message: 'unexpected server response',
+    });
+
+    assert.equal(validateCapabilitiesPayload({ served: false }).served, false);
+    const capOk = validateCapabilitiesPayload({
+      served: true,
+      local_roots: [{ id: 'r0', label: 'Team-SPD' }],
+      github: true,
+    });
+    assert.equal(capOk.served, true);
+
+    // Server session provenance with ref/commit
+    const ghGraph: CodeGraph = {
+      ...sampleCodeGraph,
+      scanned_at: '2026-11-28T10:00:00.000Z',
+      source: {
+        kind: 'github-url',
+        url: 'https://github.com/sindresorhus/ky',
+        ref: 'HEAD',
+        commit: '3541888878c4d303a8bc2ad61815f4e048f55a5d',
+      },
+    };
+    const srvSession = createServerCodeSession(ghGraph, 'GitHub: sindresorhus/ky');
+    assert.match(formatMapHeaderChip(srvSession), /GitHub: sindresorhus\/ky \| HEAD \(3541888\)/);
+
+    const incompleteGraph: CodeGraph = {
+      ...sampleCodeGraph,
+      warnings: [`${INCOMPLETE_SCAN_PREFIX}1 entry corrupt`, ...sampleCodeGraph.warnings],
+    };
+    assert.equal(hasIncompleteScanNotice(incompleteGraph), true);
+    assert.equal(hasIncompleteScanNotice(sampleCodeGraph), false);
+
+    // Scan age helper: fresh vs >24h unverified
+    const now = Date.parse('2026-11-28T12:00:00.000Z');
+    const freshAge = formatScanAge('2026-11-28T11:30:00.000Z', now, now);
+    assert.equal(freshAge.ageText, 'scanned 30 minutes ago');
+    assert.equal(freshAge.unverifiedStale, false);
+
+    const oldMapAge = formatScanAge('2026-11-27T10:00:00.000Z', now, now);
+    assert.equal(oldMapAge.unverifiedStale, true);
+
+    const oldPageAge = formatScanAge(
+      '2026-11-28T11:30:00.000Z',
+      now,
+      now - 25 * 3_600_000
+    );
+    assert.equal(oldPageAge.unverifiedStale, true);
+
+    // Incomplete-scan graph exported as bare JSON preserves graph_id and incomplete notice on re-upload
+    const serverEnv = attachServerNoticesToGraph(sampleCodeGraph, [
+      '1 archive file(s) exceeded memory safety checks.',
+    ]);
+    const serialized = JSON.stringify(serverEnv.graph);
+    const reuploaded = parseAndValidateUploadedCodeGraph(
+      'incomplete-export.codegraph.json',
+      Buffer.byteLength(serialized, 'utf8'),
+      serialized
+    );
+    assert.equal(reuploaded.ok, true);
+    if (reuploaded.ok) {
+      assert.equal(reuploaded.session.graph.graph_id, sampleCodeGraph.graph_id);
+      assert.equal(hasIncompleteScanNotice(reuploaded.session.graph), true);
+    }
+  });
+
   it('Gate G9 vocabulary audit: code-map modules never use High, Degraded, Uncertain, or risk outside the 3 allowed disclaimer clauses', (t) => {
     const codeMapFiles = [
       'src/code/types.ts',
@@ -238,9 +334,16 @@ describe('T24 Web Codebase mode model, wrong-mode guidance, import-graph boundar
       'src/code/scan.ts',
       'src/code/analyze.ts',
       'src/code/cli.ts',
+      'src/code/allowedRoots.ts',
       'src/m3/codeGraphModel.ts',
       'src/m3/codeMode.ts',
+      'src/m3/scanPanel.ts',
+      'src/m3/serverClient.ts',
       'src/m4/codeTools.ts',
+      ...fs
+        .readdirSync(path.join(repoRoot, 'src/server'))
+        .filter((f) => f.endsWith('.ts'))
+        .map((f) => `src/server/${f}`),
     ];
 
     const allowedSnippets = [

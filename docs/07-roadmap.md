@@ -1,6 +1,6 @@
 # Roadmap (proposal, Dev adjusts)
 
-Times are IST on Sat 28 Nov to Sun 29 Nov. The start (9 AM Saturday) and submission (9 AM Sunday) times come from Dev and are not confirmed by the organizers. Dev said the team can work late; campus departure is at 7 PM, after which work continues remotely.
+Times are IST on Sat 28 Nov to Sun 29 Nov. The start (9 AM Saturday) and final submission (9 AM Sunday sharp, via a Google Form) times come from the organizer schedule message Dev forwarded on 27 Nov 2026. The block times in the table below are planning estimates, not organizer deadlines. Dev said the team can work late; campus departure is at 7 PM, after which work continues remotely.
 
 | Window | Goal | Who |
 | --- | --- | --- |
