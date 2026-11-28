@@ -1,20 +1,14 @@
 # Project status
 
-**PHASE: BUILD (cued by Dev on 28 Nov; TypeScript stack confirmed in `docs/02-architecture.md`).**
-
-Dev agreed the PS-04 product (`docs/01-product.md`), team setup, and TypeScript stack. Implementation is underway on feature branches (`<name>/<topic>` -> `main`):
-
-- Work only in your own area (`docs/06-ownership.md`).
-- Do not edit someone else's area or `docs/03-data-contract.md` / `STATUS.md` (Dev only).
-- Roles in `docs/06-ownership.md` are active; tell Dev if anything needs adjustment.
-
-Updated by: Dev only.
+**PHASE: BUILD (PS-04 "Before It Breaks" — Service Map trust & judge features implemented; Codebase Map planned for PR 2/3).**
 
 | Item | State |
 | --- | --- |
-| Problem statement | PS-04 chosen by Dev |
-| Product direction | Agreed by Dev on 28 Nov, 12:18 IST (docs/01) |
-| Application code | BUILD started by Dev on 28 Nov (M1 in progress) |
-| Stack | Confirmed: TypeScript everywhere (docs/02) |
-| Organizer rule questions | Open, see docs/10 |
-| Antigravity panel support | Unverified on Dev's machine |
+| Problem statement | PS-04 ("Before It Breaks"), Team SPD |
+| Product name | Faultline |
+| Phase | BUILD |
+| Implemented | M1 workbook importer & shared strict snapshot validator (`src/m1/`); M2 pure impact engine, verify-first, batch CSV/JSON parity, hypothetical edge what-if (`src/m2/`); M3 single-file web workbench (`dist/web/index.html`) with Load map, Batch, Owner checks, What-if (`src/m3/`); M3b plain-text coding-agent brief & owner checklist (`src/m3b/`); M4 read-only stdio MCP server with `analyse_change`, `get_service_path`, and `what_if_edge` (`src/m4/`) |
+| Antigravity host check | App 2.32.1: original MCP tools worked over stdio; MCP App side panel did not render. Browser view passed over local HTTP on Dev's machine. Panel in 2.34.0+, real OS clipboard, and `file://` open on another machine are UNVERIFIED. |
+| Organizer rule questions | Open (`docs/10-open-questions.md`, `Answers received: (none yet)`). Ready-to-send draft in `docs/organizer-questions-message.md`. |
+| Deadline & submission route | UNCONFIRMED by organizers (Dev's notes mention 9 AM Sunday 29 Nov; private repo access & missing LICENSE file also need confirmation). |
+| Submission readiness | NOT claimed submission-ready until human checks, organizer questions, AI disclosure confirmation, and rehearsal complete. |
