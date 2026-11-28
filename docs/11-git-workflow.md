@@ -1,6 +1,6 @@
 # Git workflow
 
-- Repo is private. Collaborators work on branches named `<name>/<topic>`, for example `satvik/brief-generator`.
+- Repo is public. Collaborators work on branches named `<name>/<topic>`, for example `satvik/brief-generator`.
 - Open a pull request into `main`. Dev reviews and merges. Aadi may review when free.
 - Commit early and often with clear messages. The submission needs a commit history from the event window, so many small honest commits beat one big one.
 - Do not force-push. Do not rewrite history. Do not commit secrets, tokens, or personal data.
