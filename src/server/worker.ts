@@ -21,6 +21,8 @@ export type WorkerScanInput =
       ref: string;
       canonicalUrl: string;
       deadlineMs: number;
+      /** Optional lower cumulative inflate budget (actual inflated bytes) for hosted scans. */
+      maxInflateBudgetBytes?: number;
     };
 
 export type WorkerScanOutput =
@@ -75,7 +77,7 @@ async function runWorker(): Promise<void> {
       const buf = Buffer.from(task.archiveBuffer);
       const archive = prepareZipArchive(buf);
       const rootLabel = `${task.owner}/${task.repo}`;
-      const zipFs = createZipFs(archive, rootLabel);
+      const zipFs = createZipFs(archive, rootLabel, task.maxInflateBudgetBytes);
 
       const { graph } = await scanCodebase(zipFs, {
         rootLabel,
@@ -89,7 +91,10 @@ async function runWorker(): Promise<void> {
       });
 
       const counters = zipFs.getCounters();
-      const notices = buildZipIncompleteNotices(counters);
+      const notices = buildZipIncompleteNotices(
+        counters,
+        task.maxInflateBudgetBytes
+      );
 
       const check = validateCodeGraph(graph);
       if (!check.ok) {

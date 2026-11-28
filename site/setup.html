@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set up Faultline on a Mac with Antigravity</title><meta name="description" content="Manual steps to run Faultline and add it to Antigravity as an MCP server.">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/site.css"></head><body>
+<a class="sr" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" stroke-width="2" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7 7l4 10M17 7l-4 10M7.5 6h9"/></svg>Faultline</a>
+<nav aria-label="Main"><a href="/#use">Ways to use</a><a href="/#maps">Two maps</a><a href="/setup" aria-current="page">Mac + Antigravity setup</a><a class="btn small" href="/app/">Open Faultline</a></nav>
+</div></header><main id="main">
+<div class="wrap"><section><h1 class="h1">Set up Faultline on a Mac</h1>
+<p class="sub">Six manual steps. Nothing on this site installs software or edits your files. You run each command yourself.</p>
+<div class="note info"><p>Faultline's MCP server runs on your Mac and reads only the folders you list. A website cannot do that for you, so there is no one-click install.</p></div>
+<ol class="steps">
+<li><h3>Check Node.js</h3><p>You need Node 20.19 or newer, or 22.12 or newer. Open Terminal and run:</p><div class="code"><pre>node --version
+which node</pre><button type="button">Copy</button></div><p>If it is older or missing, install the current LTS from <a href="https://nodejs.org/">nodejs.org</a>. Keep the output of <code class="i">which node</code> for step 4.</p></li>
+<li><h3>Get the project folder</h3><p>The source repository is currently private. Get the project folder from the Team SPD maintainers and unzip it somewhere you will keep it, for example <code class="i">~/faultline</code>. Public clone instructions will go here once the repository is public.</p></li>
+<li><h3>Install and build</h3><p>In Terminal, from the project folder:</p><div class="code"><pre>cd ~/faultline
+npm ci
+npm run build
+npm run build:web</pre><button type="button">Copy</button></div><p>If your folder name has spaces, put it in quotes in <code class="i">cd</code>. Then print the folder path for step 4:</p><div class="code"><pre>pwd</pre><button type="button">Copy</button></div></li>
+<li><h3>Make your config entry</h3><p>Paste the two absolute paths. The entry is built in your browser and goes nowhere.</p>
+<label for="repo-path">Project folder (output of pwd)</label><input id="repo-path" type="text" placeholder="/Users/you/faultline" autocomplete="off" spellcheck="false">
+<label for="node-path">Node path (output of which node)</label><input id="node-path" type="text" placeholder="/usr/local/bin/node" autocomplete="off" spellcheck="false">
+<p class="hint" id="config-warn" role="status"></p>
+<div class="code"><pre id="config-out"></pre><button type="button">Copy</button></div>
+<p><code class="i">FAULTLINE_ALLOWED_ROOTS</code> lists the folders that <code class="i">scan_codebase</code> may read. It starts as the project folder only. Add more folders separated by <code class="i">:</code> if you want to scan other projects.</p></li>
+<li><h3>Add it to Antigravity without replacing your config</h3>
+<p>Add the <code class="i">before-it-breaks</code> block <strong>inside the existing</strong> <code class="i">mcpServers</code> object. Do not replace the file. If you already have servers, keep them and add a comma.</p>
+<p><strong>App:</strong> Customizations, then Installed, then the MCP Servers section. Use "Copy Config File Path" in the section header to find the file.<br><strong>IDE:</strong> the "..." menu in the agent side panel, then MCP Servers, Manage MCP Servers, View raw config.<br><strong>CLI:</strong> edit the config file, then type <code class="i">/mcp</code> to check status and reload.</p>
+<p>The global file is <code class="i">~/.gemini/config/mcp_config.json</code>. To try it in one project only, use <code class="i">.agents/mcp_config.json</code> in that workspace. Source: <a href="https://antigravity.google/docs/mcp/">Antigravity MCP docs</a>.</p></li>
+<li><h3>Check that it works</h3><p>Ask the agent to run <code class="i">code_overview</code> on a folder you allowed, or <code class="i">analyse_change</code> with change <code class="i">CH009</code>. You should get plain text back.</p><p>The side panel view is not supported yet. Use <a href="/app/">the browser workbench</a> for the visual map.</p></li>
+</ol></section>
+<section><h2>The six tools</h2><div class="tablewrap"><table><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody>
+<tr><td><code class="i">analyse_change</code></td><td>Impact of a change on the service map</td></tr>
+<tr><td><code class="i">get_service_path</code></td><td>Strongest path and evidence for one service</td></tr>
+<tr><td><code class="i">what_if_edge</code></td><td>Compare one uncertain edge as confirmed, hard, soft or absent</td></tr>
+<tr><td><code class="i">scan_codebase</code></td><td>Scan one allowed local JS/TS folder into memory</td></tr>
+<tr><td><code class="i">code_reach</code></td><td>Files that import a given file, or that it imports</td></tr>
+<tr><td><code class="i">code_overview</code></td><td>Coverage, import cycles and the most connected files</td></tr>
+</tbody></table></div><p class="hint">All six are read-only. Nothing is written to disk.</p></section></div>
+</main><footer><div class="wrap">
+<p><strong>Faultline</strong> by Team SPD. Built for Innovedam 2026, problem statement PS-04 "Before It Breaks".</p>
+<p>Read-only. Faultline never executes scanned code, never runs <code class="i">npm install</code> on it, and does not predict outages.</p>
+<p>No cookies, no analytics, no external scripts or fonts on this site.</p>
+</div></footer><script src="/site.js"></script></body></html>
