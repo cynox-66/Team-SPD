@@ -37,6 +37,8 @@ export const HOSTED_LIMITS = {
 export interface RateDecision {
   ok: boolean;
   retryAfterSeconds?: number;
+  /** Set when the event-wide total attempt budget is spent. No retry is promised. */
+  budgetExhausted?: boolean;
 }
 
 /**
@@ -49,7 +51,26 @@ export interface RateGate {
   check(clientKey: string): Promise<RateDecision>;
 }
 
+/**
+ * Server-side share storage. Only this module calls create, and only once per admitted, successful
+ * public scan. There is no endpoint that lets a caller write a share. Reads are rate limited.
+ */
+export interface ShareBackend {
+  create(input: {
+    repo: string;
+    ref: string;
+    commitSha: string | null;
+    graphJson: string;
+  }): Promise<{ id: string } | null>;
+  get(id: string): Promise<{ payloadJson: string; repo: string; expiresAt: string } | null>;
+  checkRead(clientKey: string): Promise<RateDecision>;
+}
+
+const MAX_SHARE_READ_BYTES = 4 * 1024 * 1024;
+
 export interface HostedOptions {
+  /** Durable share storage. When absent, /api/share is 404 and capabilities.share is false. */
+  shares?: ShareBackend;
   /** Kill switch. When false the scanner answers 503 SCANNER_DISABLED. */
   githubEnabled: boolean;
   /** Exact host names (no scheme) this deployment answers for. Never taken from the Host header. */
@@ -302,8 +323,9 @@ function runKillableWorker(
 }
 
 /** Writes the JSON in bounded chunks so the response is streamed, never one large buffer write. */
-function streamJson(res: ServerResponse, json: string): void {
+function streamJson(res: ServerResponse, json: string, extra?: Record<string, string>): void {
   baseHeaders(res);
+  for (const [k, v] of Object.entries(extra ?? {})) res.setHeader(k, v);
   res.statusCode = 200;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   const buf = Buffer.from(json, 'utf8');
@@ -366,6 +388,7 @@ export function createHostedHandler(
         hosted: true,
         local_roots: [],
         github: githubOn,
+        share: options.shares !== undefined,
         limits: {
           ...limits,
           scan_deadline_ms: deadlineMs,
@@ -374,6 +397,50 @@ export function createHostedHandler(
         },
         version: options.version ?? '0.1.0',
       });
+      return;
+    }
+
+    if (reqPath.startsWith('/api/share/') && options.shares) {
+      const id = reqPath.slice('/api/share/'.length);
+      if (method !== 'GET') {
+        sendError(res, 405, 'METHOD_NOT_ALLOWED', 'Method not allowed.', { Allow: 'GET' });
+        return;
+      }
+      if (!/^[A-Za-z0-9_-]{10,64}$/.test(id)) {
+        sendError(res, 404, 'NOT_FOUND', 'Share not found or expired.');
+        return;
+      }
+      const readClient = clientAddress(req);
+      if (!readClient) {
+        sendError(res, 400, 'CLIENT_UNIDENTIFIED', 'The request could not be attributed to a client.');
+        return;
+      }
+      try {
+        const rd = await options.shares.checkRead(readClient);
+        if (!rd.ok) {
+          sendError(res, 429, 'RATE_LIMITED', 'Too many requests. Try again shortly.', {
+            'Retry-After': String(rd.retryAfterSeconds ?? 60),
+          });
+          return;
+        }
+        const found = await options.shares.get(id);
+        if (!found) {
+          sendError(res, 404, 'NOT_FOUND', 'Share not found or expired.');
+          return;
+        }
+        if (Buffer.byteLength(found.payloadJson, 'utf8') > MAX_SHARE_READ_BYTES) {
+          sendError(res, 500, 'SHARE_INVALID', 'This share cannot be shown.');
+          return;
+        }
+        streamJson(res, found.payloadJson, {
+          'X-Faultline-Share-Expires': found.expiresAt,
+          'X-Faultline-Share-Repo': found.repo,
+        });
+      } catch {
+        sendError(res, 503, 'SCANNER_UNAVAILABLE', 'Saved results are temporarily unavailable.', {
+          'Retry-After': '30',
+        });
+      }
       return;
     }
 
@@ -441,6 +508,10 @@ export function createHostedHandler(
       sendError(res, 503, 'SCANNER_UNAVAILABLE', 'The scanner is temporarily unavailable. Try again later.', {
         'Retry-After': '30',
       });
+      return;
+    }
+    if (!decision.ok && decision.budgetExhausted) {
+      sendError(res, 429, 'BUDGET_EXHAUSTED', 'The public scan budget for this event is used up. Saved results and local scanning still work.');
       return;
     }
     if (!decision.ok) {
@@ -547,7 +618,22 @@ export function createHostedHandler(
         return;
       }
       log(`[hosted] target=${target} files=${files} ms=${Date.now() - started} status=ok`);
-      streamJson(res, json);
+      let shareHeaders: Record<string, string> | undefined;
+      if (options.shares) {
+        try {
+          const commit = out.graph.source?.commit;
+          const made = await options.shares.create({
+            repo: target,
+            ref: parsed.ref,
+            commitSha: typeof commit === 'string' && /^[0-9a-f]{40}$/.test(commit) ? commit : null,
+            graphJson: json,
+          });
+          if (made && /^[A-Za-z0-9_-]{10,64}$/.test(made.id)) shareHeaders = { 'X-Faultline-Share': made.id };
+        } catch {
+          // A failed save never fails the scan; the result simply has no share link.
+        }
+      }
+      streamJson(res, json, shareHeaders);
     } finally {
       res.off('close', onClose);
       activeScans -= 1;

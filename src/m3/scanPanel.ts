@@ -19,7 +19,8 @@ export interface ScanPanelCallbacks {
   onScanStart?: () => void;
   onScanComplete: (
     envelope: ValidatedServerEnvelope,
-    spec: ScanRequestSpec
+    spec: ScanRequestSpec,
+    shareId?: string
   ) => void;
   onScanError: (headline: string, lines: string[]) => void;
   onAnnounce: (message: string) => void;
@@ -75,6 +76,8 @@ export class CodeScanPanel {
   private scanAbort: AbortController | null = null;
   private lastSpec: ScanRequestSpec | null = null;
   private statusNote = '';
+  private shareUrl: string | null = null;
+  private shareExpiresAt = '';
   private activeScannedAt: string | null = null;
   private activeIsServerSession = false;
 
@@ -110,11 +113,20 @@ export class CodeScanPanel {
     this.render();
   }
 
+  /** Shows a copyable read-only link for a saved public scan, or clears it with null. */
+  setShareLink(id: string | null, expiresAt = ''): void {
+    this.shareUrl =
+      id && typeof window !== 'undefined' ? `${window.location.origin}/app/?share=${encodeURIComponent(id)}` : null;
+    this.shareExpiresAt = expiresAt;
+    this.render();
+  }
+
   private async runScan(spec: ScanRequestSpec): Promise<void> {
     if (this.isScanning || !this.capabilities.served) return;
 
     this.isScanning = true;
     this.statusNote = '';
+    this.shareUrl = null;
     const abort = new AbortController();
     this.scanAbort = abort;
     this.callbacks.onScanStart?.();
@@ -145,7 +157,8 @@ export class CodeScanPanel {
           notices: outcome.notices,
           incomplete: outcome.incomplete,
         },
-        spec
+        spec,
+        outcome.shareId
       );
       this.render();
     } catch (err: unknown) {
@@ -466,7 +479,49 @@ export class CodeScanPanel {
         el('div', { className: 'code-scan-right-controls' }, [agePill, statusEl, utilityRow]),
       ]),
       progressEl,
+      this.renderShareRow(),
       bodyEl,
+    ]);
+  }
+
+  private renderShareRow(): HTMLElement | null {
+    const url = this.shareUrl;
+    if (!url) return null;
+    let when = '';
+    const t = Date.parse(this.shareExpiresAt);
+    if (Number.isFinite(t)) when = ` until ${new Date(t).toISOString().slice(0, 10)}`;
+    const input = el('input', {
+      id: 'share-link-input',
+      className: 'code-scan-input mono',
+      attrs: { type: 'text', readonly: 'true', value: url, 'aria-label': 'Share link' },
+    }) as HTMLInputElement;
+    const status = el('span', { id: 'share-link-status', className: 'meta-pill', attrs: { role: 'status' } }, []);
+    return el('div', { id: 'share-link-row', className: 'code-scan-form-row' }, [
+      el('span', { className: 'code-scan-privacy' }, [
+        `Anyone with this link can view this map${when}. It shows the scan result only, never your files.`,
+      ]),
+      input,
+      el(
+        'button',
+        {
+          id: 'share-link-copy',
+          className: 'btn',
+          attrs: { type: 'button' },
+          on: {
+            click: () => {
+              input.select();
+              const done = () => status.replaceChildren('Copied');
+              if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(url).then(done, () => status.replaceChildren('Press Ctrl+C to copy'));
+              } else {
+                status.replaceChildren('Press Ctrl+C to copy');
+              }
+            },
+          },
+        },
+        ['Copy link']
+      ),
+      status,
     ]);
   }
 }

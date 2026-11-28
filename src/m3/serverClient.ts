@@ -10,6 +10,8 @@ export interface ServerCapabilities {
   version: string;
   /** True only for the public hosted deployment: same-origin scanner, no page token, no local folders. */
   hosted?: boolean;
+  /** True when the server can show saved share links (/api/share/<id>). */
+  share?: boolean;
 }
 
 export type CapabilitiesResult =
@@ -23,8 +25,14 @@ export interface ValidatedServerEnvelope {
 }
 
 export type ServerScanOutcome =
-  | ({ ok: true } & ValidatedServerEnvelope)
+  | ({ ok: true; shareId?: string } & ValidatedServerEnvelope)
   | { ok: false; message: string };
+
+const SHARE_ID_RE = /^[A-Za-z0-9_-]{10,64}$/;
+
+export function isValidShareId(id: string): boolean {
+  return SHARE_ID_RE.test(id);
+}
 
 const PAGE_TOKEN = (() => {
   if (typeof document === 'undefined') return '';
@@ -125,6 +133,7 @@ export function validateCapabilitiesPayload(raw: unknown): CapabilitiesResult {
     limits: isPlainObject(raw.limits) ? (raw.limits as Record<string, number>) : {},
     version: typeof raw.version === 'string' ? raw.version : '0.1.0',
     ...(raw.hosted === true ? { hosted: true } : {}),
+    ...(raw.share === true ? { share: true } : {}),
   };
 }
 
@@ -212,7 +221,49 @@ async function postScanEndpoint(
   if (!checked.ok) {
     return { ok: false, message: checked.message };
   }
-  return { ok: true, ...checked.envelope };
+  const sid = res.headers.get('x-faultline-share');
+  return {
+    ok: true,
+    ...checked.envelope,
+    ...(hostedMode && sid && SHARE_ID_RE.test(sid) ? { shareId: sid } : {}),
+  };
+}
+
+export type ShareLoadOutcome =
+  | { ok: true; envelope: ValidatedServerEnvelope; repo: string; expiresAt: string }
+  | { ok: false; message: string };
+
+/** Loads a saved public-scan map. Read only. The graph passes the same full validation as a scan. */
+export async function requestShare(id: string, signal?: AbortSignal): Promise<ShareLoadOutcome> {
+  if (!SHARE_ID_RE.test(id)) return { ok: false, message: 'This share link is not valid.' };
+  let res: Response;
+  try {
+    res = await fetch(`/api/share/${encodeURIComponent(id)}`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal,
+      headers: { Accept: 'application/json' },
+    });
+  } catch {
+    return { ok: false, message: 'Could not reach the server to load this share link.' };
+  }
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    return { ok: false, message: 'unexpected server response' };
+  }
+  if (!res.ok) {
+    if (isPlainObject(body) && isPlainObject(body.error) && typeof body.error.message === 'string') {
+      return { ok: false, message: body.error.message };
+    }
+    return { ok: false, message: `Server returned status ${res.status}.` };
+  }
+  const checked = validateServerScanEnvelope(body);
+  if (!checked.ok) return { ok: false, message: checked.message };
+  const expiresAt = res.headers.get('x-faultline-share-expires') ?? '';
+  const repo = res.headers.get('x-faultline-share-repo') ?? '';
+  return { ok: true, envelope: checked.envelope, repo: repo.slice(0, 140), expiresAt };
 }
 
 export async function requestLocalScan(

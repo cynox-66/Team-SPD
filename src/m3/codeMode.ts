@@ -29,7 +29,7 @@ import {
 } from './codeGraphModel.js';
 import { clearAndAppend, el } from './dom.js';
 import { CodeScanPanel } from './scanPanel.js';
-import type { CapabilitiesResult } from './serverClient.js';
+import { requestShare, type CapabilitiesResult } from './serverClient.js';
 
 export type CodeLeftTab = 'files' | 'overview' | 'unresolved';
 
@@ -132,7 +132,7 @@ export class CodebaseModeView {
     this.scanPanel = new CodeScanPanel({
       onTriggerLoadFile: () => this.callbacks.onTriggerLoadFile(),
       onScanStart: () => this.callbacks.onClearError(),
-      onScanComplete: (env, spec) => {
+      onScanComplete: (env, spec, shareId) => {
         this.callbacks.onClearError();
         const prevId = this.session.id;
         const label =
@@ -144,6 +144,7 @@ export class CodebaseModeView {
           isServerSession: true,
           unchanged: env.graph.graph_id === prevId,
         });
+        this.scanPanel.setShareLink(shareId ?? null);
         this.callbacks.onAnnounce(
           `Loaded codegraph ${env.graph.graph_id}: ${env.graph.stats.files} files, ${env.graph.stats.edges} edges.`
         );
@@ -257,6 +258,26 @@ export class CodebaseModeView {
 
   setCapabilities(cap: CapabilitiesResult): void {
     this.scanPanel.setCapabilities(cap);
+  }
+
+  /** Opens a saved public-scan map by share id. Read only; errors show in the normal error banner. */
+  async loadSharedMap(id: string): Promise<void> {
+    this.callbacks.onClearError();
+    const out = await requestShare(id);
+    if (!out.ok) {
+      this.callbacks.onShowError('Could not open this share link.', [out.message]);
+      return;
+    }
+    const label = `Shared map: ${out.repo || 'public GitHub repository'}`;
+    this.mountSession(createServerCodeSession(out.envelope.graph, label), out.envelope.notices, out.envelope.incomplete);
+    this.scanPanel.setShareLink(id, out.expiresAt);
+    this.callbacks.onAnnounce(`Opened saved map for ${out.repo || 'a public repository'}.`);
+  }
+
+  showShareUnavailable(): void {
+    this.callbacks.onShowError('Share links are not available here.', [
+      'This server does not keep saved results. Run a new scan instead.',
+    ]);
   }
 
   getSession(): CodeMapSession {

@@ -13,6 +13,7 @@ import {
   normalizeHost,
   type HostedOptions,
   type RateGate,
+  type ShareBackend,
 } from '../src/server/hosted.js';
 import { validateCapabilitiesPayload } from '../src/m3/serverClient.js';
 import { validateCodeGraph } from '../src/code/validate.js';
@@ -237,6 +238,66 @@ describe('hosted public scanner adapter', () => {
     const second = await call(p2, 'POST', '/api/scan/github', hdr, scanBody);
     assert.equal(second.status, 429);
     assert.ok(second.headers['retry-after']);
+  });
+
+  it('answers BUDGET_EXHAUSTED without a Retry-After promise when the total budget is spent', async () => {
+    const spent: RateGate = {
+      durable: true,
+      async check() {
+        return { ok: false, budgetExhausted: true };
+      },
+    };
+    const p = await start({ gate: spent, githubTransport: transportFor(await smallZip()) });
+    const r = await call(p, 'POST', '/api/scan/github', goodHeaders, scanBody);
+    assert.equal(r.status, 429);
+    assert.equal(JSON.parse(r.body).error.code, 'BUDGET_EXHAUSTED');
+    assert.equal(r.headers['retry-after'], undefined);
+  });
+
+  it('saves one share per admitted successful scan and serves it read only', async () => {
+    const stored = new Map<string, string>();
+    let creates = 0;
+    let reads = 0;
+    const shares: ShareBackend = {
+      async create(input) {
+        creates += 1;
+        const id = `share-${creates}-abcdefghij`;
+        stored.set(id, input.graphJson);
+        return { id };
+      },
+      async get(id) {
+        const payloadJson = stored.get(id);
+        return payloadJson ? { payloadJson, repo: 'o/r', expiresAt: '2026-12-29T00:00:00.000Z' } : null;
+      },
+      async checkRead() {
+        reads += 1;
+        return reads > 2 ? { ok: false, retryAfterSeconds: 7 } : { ok: true };
+      },
+    };
+    const p = await start({
+      gate: allowGate(),
+      allowNonDurableGate: true,
+      shares,
+      githubTransport: transportFor(await smallZip()),
+    });
+    const caps = JSON.parse((await call(p, 'GET', '/api/capabilities', goodHeaders)).body);
+    assert.equal(caps.share, true);
+    const scan = await call(p, 'POST', '/api/scan/github', goodHeaders, scanBody);
+    assert.equal(scan.status, 200);
+    assert.equal(creates, 1);
+    const id = String(scan.headers['x-faultline-share']);
+    assert.match(id, /^[A-Za-z0-9_-]{10,64}$/);
+    const got = await call(p, 'GET', `/api/share/${id}`, goodHeaders);
+    assert.equal(got.status, 200);
+    assert.equal(got.body, scan.body);
+    assert.equal(got.headers['x-faultline-share-repo'], 'o/r');
+    assert.equal((await call(p, 'GET', '/api/share/not-there-abcdef', goodHeaders)).status, 404);
+    assert.equal((await call(p, 'GET', '/api/share/bad', goodHeaders)).status, 404);
+    assert.equal((await call(p, 'POST', `/api/share/${id}`, goodHeaders, '{}')).status, 405);
+    const limited = await call(p, 'GET', `/api/share/${id}`, goodHeaders);
+    assert.equal(limited.status, 429);
+    assert.equal(limited.headers['retry-after'], '7');
+    assert.equal(creates, 1);
   });
 
   it('rejects requests with no attributable client address', async () => {
