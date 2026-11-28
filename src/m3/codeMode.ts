@@ -250,7 +250,7 @@ export class CodebaseModeView {
         if (!this.cy) return;
         if (this.rootEl.hasAttribute('hidden')) return;
         this.cy.resize();
-        this.cy.fit(undefined, 28);
+        this.fitReadable(28);
       });
       this.resizeObserver.observe(this.graphCanvasEl);
     }
@@ -321,7 +321,7 @@ export class CodebaseModeView {
       this.render();
       if (this.cy) {
         this.cy.resize();
-        this.cy.fit(undefined, 28);
+        this.fitReadable(28);
       }
     } else {
       this.rootEl.setAttribute('hidden', 'true');
@@ -1441,9 +1441,32 @@ export class CodebaseModeView {
     });
   }
 
+  /* Viewport only: fit the graph, but never shrink below a readable zoom.
+     Tall import graphs on large repos otherwise fit to a few pixels wide.
+     Below the floor we centre on the selected file and let the user pan. */
+  private fitReadable(padding: number): void {
+    const cy = this.cy;
+    if (!cy) return;
+    cy.fit(undefined, padding);
+    const floor = 0.5;
+    if (cy.zoom() < floor) {
+      const sel = cy.nodes('.role-selected');
+      cy.zoom(floor);
+      if (sel.length > 0) {
+        cy.center(sel.first());
+      } else {
+        cy.center();
+      }
+    }
+    const stage = this.graphCanvasEl.parentElement;
+    if (stage && stage.scrollWidth > stage.clientWidth + 1) {
+      stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
+    }
+  }
+
   private fit(): void {
     if (!this.cy) return;
-    this.cy.fit(undefined, 36);
+    this.fitReadable(36);
   }
 
   destroyGraph(): void {
