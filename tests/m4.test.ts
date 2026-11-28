@@ -38,12 +38,16 @@ const ACCEPTED_CHANGE_TYPES = [
 ] as const;
 
 /**
- * Deliberate PR 1 tool list: `what_if_edge` was added alongside the two original tools.
- * PR 2 will add codebase-map tools by extending this single constant.
+ * Exact sorted list of read-only MCP tools exposed by this server.
+ * PR 1 added `what_if_edge`; PR 2 added the three read-only codebase-map tools
+ * (`scan_codebase`, `code_reach`, `code_overview`).
  */
 export const EXPECTED_MCP_TOOL_NAMES = [
   'analyse_change',
+  'code_overview',
+  'code_reach',
   'get_service_path',
+  'scan_codebase',
   'what_if_edge',
 ] as const;
 
@@ -711,9 +715,15 @@ describe('M4 hardened read-only MCP server (T9, T11, T12)', () => {
 
     assert.equal(sha256File(snapshotPath), beforeHash);
 
-    const runtimeFiles = ['handlers.ts', 'server.ts', 'cli.ts', 'whatifTool.ts'].map((f) =>
-      path.join(repoRoot, 'src/m4', f)
-    );
+    const runtimeFiles = [
+      ...['handlers.ts', 'server.ts', 'cli.ts', 'whatifTool.ts', 'codeTools.ts'].map((f) =>
+        path.join(repoRoot, 'src/m4', f)
+      ),
+      ...fs
+        .readdirSync(path.join(repoRoot, 'src/code'))
+        .filter((f) => f.endsWith('.ts') && f !== 'cli.ts')
+        .map((f) => path.join(repoRoot, 'src/code', f)),
+    ];
     const forbiddenPatterns = [
       /\bnode:(?:child_process|http|https|net|dgram)\b/,
       /\bfetch\s*\(/,
