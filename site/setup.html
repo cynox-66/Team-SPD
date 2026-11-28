@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Set up Faultline on a Mac with Antigravity</title><meta name="description" content="Manual steps to run Faultline and add it to Antigravity as an MCP server.">
-<link rel="icon" href="data:,"><link rel="stylesheet" href="/site.css"></head><body>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/site.css"></head><body class="setup-page">
 <a class="sr" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
 <a class="brand" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="#d5ff40" stroke-width="2" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7 7l4 10M17 7l-4 10M7.5 6h9"/></svg>Faultline</a>
@@ -10,6 +10,10 @@
 <div class="wrap"><section><h1 class="h1">Set up Faultline on a Mac</h1>
 <p class="sub">Six manual steps. Nothing on this site installs software or edits your files. You run each command yourself.</p>
 <div class="note info"><p>Faultline's MCP server runs on your Mac and reads only the folders you list. A website cannot do that for you, so there is no one-click install.</p></div>
+<div class="setup-progress" role="progressbar" aria-label="Setup progress" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1">
+      <span class="setup-progress-track"><span class="setup-progress-fill"></span></span>
+      <span class="setup-progress-text">Step 1 of 6</span>
+    </div>
 <ol class="steps">
 <li><h3>Check Node.js</h3><p>You need Node 20.19 or newer, or 22.12 or newer. Open Terminal and run:</p><div class="code"><pre>node --version
 which node</pre><button type="button">Copy</button></div><p>If it is older or missing, install the current LTS from <a href="https://nodejs.org/">nodejs.org</a>. Keep the output of <code class="i">which node</code> for step 4.</p></li>

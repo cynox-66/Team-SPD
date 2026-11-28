@@ -91,3 +91,102 @@ ol.steps>li{background:linear-gradient(150deg,rgba(255,255,255,.06),rgba(255,255
 footer{background:transparent}
 @media(max-width:600px){header.top{border-radius:22px}header.top .wrap{flex-wrap:wrap;min-height:0;padding:4px 8px 6px 14px;gap:0}.brand{min-height:44px}nav{width:100%;flex-wrap:nowrap;overflow-x:auto;gap:2px;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav a{white-space:nowrap;padding:0 10px;font-size:14px;flex:none}nav .btn.small{margin-left:auto}}
 @media(max-width:600px){nav .btn.small{order:-1;margin:0 6px 0 0}}
+
+/* ===== setup page ===== */
+/* Faultline /setup page theme, scoped under body.setup-page so nothing
+   leaks into the landing page or the workbench. Built on the shared
+   lime/graphite :root tokens; the --setup-* aliases below are the only
+   values to move if the shared tokens ever change. */
+:root{
+  --setup-bg:var(--surface);
+  --setup-card:var(--subtle);
+  --setup-line:var(--border);
+  --setup-text:var(--text);
+  --setup-text2:var(--text2);
+  --setup-muted:var(--muted);
+  --setup-accent:var(--accent);
+  --setup-accent-h:var(--accent-h);
+  --setup-accent-ink:var(--on-accent);
+  --setup-code-bg:#050505;
+  --setup-code-text:#e2e8f0;
+}
+
+/* page canvas: the shared ambient gradient stays visible; set ink colours */
+body.setup-page{color:var(--setup-text)}
+.setup-page h1,.setup-page h2,.setup-page h3{color:var(--setup-text)}
+.setup-page .sub,.setup-page .hint{color:var(--setup-muted)}
+/* content links only: the nav .btn keeps the shared on-accent text */
+.setup-page main a{color:var(--setup-accent)}
+.setup-page main a:hover{color:var(--setup-accent-h)}
+.setup-page footer a{color:var(--setup-accent)}
+.setup-page .brand svg{stroke:var(--setup-accent)}
+
+/* step cards ride on the shared glass panel; the active step gets a quiet ring */
+.setup-page ol.steps>li{transition:border-color .25s ease,box-shadow .25s ease}
+.setup-page ol.steps>li.setup-active{
+  border-color:rgba(213,255,64,.5);
+  box-shadow:0 0 0 1px rgba(213,255,64,.35);
+}
+
+/* code blocks + copy buttons */
+.setup-page .code{background:var(--setup-code-bg);border:1px solid var(--setup-line);border-radius:16px}
+.setup-page .code pre{color:var(--setup-code-text)}
+.setup-page .code button{
+  background:transparent;
+  border:1px solid var(--setup-accent);
+  color:var(--setup-accent);
+  border-radius:999px;
+}
+.setup-page .code button:hover{background:rgba(213,255,64,.12)}
+.setup-page .code button.setup-copied{
+  background:var(--setup-accent);
+  border-color:var(--setup-accent);
+  color:var(--setup-accent-ink);
+}
+
+/* inline code + the config inputs */
+.setup-page code.i{background:rgba(255,255,255,.06);color:var(--setup-accent)}
+.setup-page input[type=text]{background:var(--setup-card);border-color:var(--setup-line);color:var(--setup-text)}
+.setup-page input[type=text]:focus{border-color:var(--setup-accent);outline:none;box-shadow:0 0 0 3px rgba(213,255,64,.22)}
+.setup-page label{color:var(--setup-text2)}
+
+/* six-tools table */
+.setup-page th{color:var(--setup-muted);background:rgba(255,255,255,.04)}
+.setup-page td{color:var(--setup-text2)}
+.setup-page th,.setup-page td{border-bottom-color:var(--setup-line)}
+
+/* step progress pill: solid-enough glass so it reads over scrolled content */
+.setup-progress{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:10px 14px;
+  margin:0 0 20px;
+  background:rgba(20,20,20,.9);
+  border:1px solid rgba(255,255,255,.1);
+  border-radius:999px;
+  -webkit-backdrop-filter:blur(14px);
+  backdrop-filter:blur(14px);
+}
+.setup-progress-track{flex:1;height:6px;border-radius:999px;background:var(--setup-card);overflow:hidden}
+.setup-progress-fill{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--setup-accent),var(--setup-accent-h));transition:width .3s ease}
+.setup-progress-text{font:600 12px/1 var(--font);color:var(--setup-muted);white-space:nowrap}
+
+/* sticky only on wide screens, where the pill header never wraps;
+   on narrow widths it stays inline above the steps */
+@media(min-width:1024px){.setup-progress{position:sticky;top:88px;z-index:4}}
+@media(max-width:600px){.setup-progress{padding:8px 12px}}
+
+/* reduced motion: interaction simplifies, nothing animates */
+@media (prefers-reduced-motion: reduce){
+  .setup-progress-fill{transition:none}
+  .setup-page ol.steps>li{transition:none}
+}
+
+/* Shared header integration (Aadi). Not setup-owned.
+   1) Sticky progress pill sits flush under the floating header and masks
+      the gap, so scrolling text never shows between them.
+   2) Mobile nav row keeps every link reachable and fades at the right edge
+      to show it scrolls. */
+@media(min-width:1024px){.setup-progress{top:82px}.setup-progress::before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px;background:var(--bg)}}
+@media(max-width:600px){header.top nav{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}header.top nav a{min-height:44px;display:inline-flex;align-items:center}}
