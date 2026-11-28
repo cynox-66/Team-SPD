@@ -43,3 +43,22 @@ Sources: https://antigravity.google/docs/mcp-apps/ , https://antigravity.google/
 
 ## Reuse versus build
 Reuse libraries for graph drawing, MCP and bundling. Build ourselves: engine, rules panel, evidence view, brief, verify-first, tests. Product ideas from CodeScene, Sourcegraph, Serena and CodeRadius are inspiration only; we copy no code. Any copied code needs its licence and notice kept.
+
+## Codebase Map extension (PR 2/3)
+
+Alongside the PS-04 service-map pipeline above, Faultline adds a read-only **Codebase Map** path for local JavaScript/TypeScript projects (`docs/12-code-map.md`):
+
+```
+local JS/TS folder
+   |  ScanFs (read-only, no symlinks) + TypeScript 5.9.3 AST extractor  [src/code/fs.ts, extract.ts, scan.ts]
+   v
+codegraph.json  (faultline.codegraph/1, validated by src/code/validate.ts)
+   |
+   v
+PURE ANALYSIS   importedBy, imports, iterative Tarjan cycles, hubs      [src/code/analyze.ts]
+   |-> CLI      npm run scan / code:reach / code:overview               [src/code/cli.ts]
+   |-> WEB VIEW Codebase map tab (focus graph + coverage + sample map)  [src/m3/codeGraphModel.ts, codeMode.ts]
+   |-> MCP      scan_codebase, code_reach, code_overview (read-only)    [src/m4/codeTools.ts]
+```
+
+**Strict browser/Node boundary**: `src/m3/`, `src/core/mapSession.ts`, `src/code/types.ts`, `src/code/limits.ts`, `src/code/validate.ts`, and `src/code/analyze.ts` are browser-safe and have zero `node:` or `typescript` imports. The AST extractor and scanner (`src/code/extract.ts`, `scan.ts`, `fs.ts`, `cli.ts`) run in Node.js only and are never bundled into `dist/web/index.html`. Service-map semantics (`High`, `Degraded`, `Uncertain`) and codebase-map semantics (static imports, change reach, cycles, hubs) are kept strictly separate.

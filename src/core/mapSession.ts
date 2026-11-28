@@ -1,3 +1,4 @@
+import type { CodeGraph } from '../code/types.js';
 import type { Snapshot } from '../types.js';
 
 export type MapKind = 'service' | 'code';
@@ -16,7 +17,14 @@ export interface ServiceMapSession {
   snapshot: Snapshot;
 }
 
-export type MapSession = ServiceMapSession;
+export interface CodeMapSession {
+  kind: 'code';
+  id: string; // graph_id
+  source: MapSource;
+  graph: CodeGraph;
+}
+
+export type MapSession = ServiceMapSession | CodeMapSession;
 
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -150,6 +158,40 @@ export function createUploadedServiceSession(
   };
 }
 
+export function createBuiltInCodeSession(
+  graph: CodeGraph,
+  loadedAt = new Date().toISOString()
+): CodeMapSession {
+  return {
+    kind: 'code',
+    id: graph.graph_id,
+    source: {
+      origin: 'built-in',
+      label: 'Sample TypeScript project (built-in)',
+      loadedAt,
+    },
+    graph,
+  };
+}
+
+export function createUploadedCodeSession(
+  graph: CodeGraph,
+  fileName: string,
+  loadedAt = new Date().toISOString()
+): CodeMapSession {
+  return {
+    kind: 'code',
+    id: graph.graph_id,
+    source: {
+      origin: 'upload',
+      label: `Uploaded: ${fileName}`,
+      loadedAt,
+      fileName,
+    },
+    graph,
+  };
+}
+
 export function formatMapHeaderChip(
   session: MapSession,
   formatTime: (iso: string) => string = (iso) => {
@@ -157,6 +199,15 @@ export function formatMapHeaderChip(
     return Number.isNaN(dt.getTime()) ? iso : dt.toLocaleTimeString();
   }
 ): string {
+  if (session.kind === 'code') {
+    const isFixedSample =
+      session.source.origin === 'built-in' &&
+      session.graph.scanned_at === '1970-01-01T00:00:00.000Z';
+    const scannedPart = isFixedSample
+      ? 'Scanned (fixed sample date)'
+      : `Scanned ${formatTime(session.graph.scanned_at)}`;
+    return `Map: ${session.source.label} | ${session.id} | ${scannedPart}`;
+  }
   return `Map: ${session.source.label} | ${session.id} | loaded ${formatTime(session.source.loadedAt)}`;
 }
 
@@ -172,5 +223,13 @@ export function formatExportTextWithMap(
   if (preserveBuiltInExact && session.source.origin === 'built-in') {
     return text;
   }
+  return `MAP: ${session.id} (${session.source.label})\n${text}`;
+}
+
+/**
+ * Tags copied or exported codebase text with its graph_id and source label
+ * (including built-in sample, since there is no byte-exact fixture constraint).
+ */
+export function formatCodeExportText(text: string, session: CodeMapSession): string {
   return `MAP: ${session.id} (${session.source.label})\n${text}`;
 }
