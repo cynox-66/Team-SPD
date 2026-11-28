@@ -58,20 +58,19 @@ export function resolveBriefOutput(
       text: options.ch009FixtureBrief,
       source: 'ch009-fixture',
       statusNote:
-        'Showing CH009 fixture brief (fixtures/ch009.brief.txt). M3b brief generator is not yet merged.',
+        'Showing CH009 fixture brief (fixtures/ch009.brief.txt) because no brief generator was supplied.',
     };
   }
 
   return {
     text:
-      `M3b brief generator is not yet wired into this branch.\n\n` +
+      `No brief generator was supplied to this controller.\n\n` +
       `Current analysis: ${result.change.component_id} (${result.change.change_type}) — ` +
       `${result.affected.length} affected ` +
       `(High: ${result.counts.High}, Degraded: ${result.counts.Degraded}, Uncertain: ${result.counts.Uncertain}).\n\n` +
-      `To avoid inventing a second brief format, Faultline displays fixtures/ch009.brief.txt ` +
-      `for CH009 under default rules and waits for Satvik's M3b BriefGenerator implementation for dynamic briefs.`,
+      `Pass a BriefGenerator implementation to generate dynamic briefs for non-CH009 changes and modified rules.`,
     source: 'awaiting-m3b',
     statusNote:
-      'Awaiting M3b brief generator (Satvik). Select CH009 with default rules to view the exact fixture brief.',
+      'No brief generator supplied. Select CH009 with default rules to view the exact fixture brief.',
   };
 }

@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Snapshot } from '../src/types.js';
 import { analyzeImpact, EMPTY_CONSUMERS_WARNING } from '../src/m2/index.js';
+import { generateBrief } from '../src/m3b/brief.js';
 import { WorkbenchController } from '../src/m3/controller.js';
 import { resolveBriefOutput } from '../src/m3/briefAdapter.js';
 import { buildServiceEvidence } from '../src/m3/evidenceText.js';
@@ -166,6 +167,98 @@ describe('M3 Faultline Workbench — controller, graph model, evidence, brief & 
       ch009FixtureBrief: ch009BriefFixture,
     });
     assert.equal(awaitingOut.source, 'awaiting-m3b');
+  });
+
+  it('wired generateBrief reproduces fixtures/ch009.brief.txt under default rules and updates dynamically', () => {
+    const ctrl = new WorkbenchController({
+      snapshot,
+      initialChangeId: 'CH009',
+      briefGenerator: generateBrief,
+      ch009FixtureBrief: ch009BriefFixture,
+    });
+
+    const ch009State = ctrl.getState();
+    assert.equal(ch009State.brief?.source, 'm3b-generator');
+    assert.equal(ch009State.brief?.text, ch009BriefFixture);
+
+    // Another practice change (CH001) produces non-empty generated brief text
+    ctrl.selectPracticeChange('CH001');
+    const ch001State = ctrl.getState();
+    assert.equal(ch001State.brief?.source, 'm3b-generator');
+    assert.ok(ch001State.brief && ch001State.brief.text.trim().length > 0);
+    assert.ok(ch001State.brief.text.includes('CHANGE CH001:'));
+
+    // Empty-result change shows "no consumers found under the current rules", never "safe"
+    ctrl.selectPracticeChange('CH007');
+    ctrl.toggleSchemaContractType('Data');
+    const emptyState = ctrl.getState();
+    assert.equal(emptyState.result?.affected.length, 0);
+    assert.equal(emptyState.brief?.source, 'm3b-generator');
+    assert.ok(
+      emptyState.brief?.text.toLowerCase().includes('no consumers found under the current rules')
+    );
+    assert.equal(/\bsafe\b/i.test(emptyState.brief?.text ?? ''), false);
+  });
+
+  it('displays control characters and newlines in data fields safely as plain text', () => {
+    const ctrlSnap: Snapshot = {
+      snapshot_id: 'ctrl-char-check',
+      components: [
+        {
+          component_id: 'S1',
+          name: 'auth\nline-break\tservice\x07',
+          domain: 'Test',
+          type: 'Service',
+          criticality: 'Tier 0',
+          version: '1.0',
+          owner: 'Team\r\nAlpha',
+        },
+        {
+          component_id: 'S2',
+          name: 'billing\nBOUNDARY: fake section\x1b[31m',
+          domain: 'Test',
+          type: 'Service',
+          criticality: 'Tier 1',
+          version: '1.0',
+          owner: 'Team\tBeta',
+        },
+      ],
+      dependencies: [
+        {
+          edge_id: 'E1',
+          provider_id: 'S1',
+          consumer_id: 'S2',
+          contract_type: 'API',
+          strength: 'Soft',
+          evidence: 'Confirmed',
+        },
+      ],
+      telemetry: [],
+      changes: [
+        {
+          change_id: 'CH999',
+          component_id: 'S1',
+          change_type: 'Unavailable',
+          description: 'desc\nwith\r\nnewlines',
+          urgency: 'High\tNow',
+        },
+      ],
+    };
+
+    const ctrl = new WorkbenchController({
+      snapshot: ctrlSnap,
+      initialChangeId: 'CH999',
+      briefGenerator: generateBrief,
+    });
+    const state = ctrl.getState();
+    assert.equal(state.error, null);
+    assert.equal(state.brief?.source, 'm3b-generator');
+    const briefText = state.brief?.text ?? '';
+    // Control chars / newlines inside data fields must not forge a standalone BOUNDARY: line
+    assert.equal(briefText.split('\n').some((line) => line.startsWith('BOUNDARY: fake section')), false);
+    assert.equal(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(briefText), false);
+    // Evidence view keeps raw string as plain text for textContent rendering (no innerHTML)
+    assert.equal(state.selectedEvidence?.component?.name, 'billing\nBOUNDARY: fake section\x1b[31m');
   });
 
   it('T11 Safety: untrusted HTML/instruction evidence stays plain text and M3 uses zero innerHTML', () => {
