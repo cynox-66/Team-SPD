@@ -2,20 +2,17 @@
 import {
   allowedHostsFromEnv,
   createHostedHandler,
-  createMemoryGate,
 } from '../dist/src/server/hosted.js';
 
 const env = process.env;
-// Off unless explicitly switched on. A durable shared counter is required unless the
-// operator also sets FAULTLINE_ALLOW_NONDURABLE=1 (best effort, per instance only).
+// Off unless explicitly switched on AND a durable shared gate is wired in. There is no env
+// switch for a per-instance gate: until the Neon-backed gate is wired, the scanner stays off.
 const githubEnabled = env.FAULTLINE_HOSTED_GITHUB === 'on';
-const allowNonDurableGate = env.FAULTLINE_ALLOW_NONDURABLE === '1';
 
 const handler = createHostedHandler({
   githubEnabled,
   allowedHosts: allowedHostsFromEnv(env),
-  gate: allowNonDurableGate ? createMemoryGate(3) : undefined,
-  allowNonDurableGate,
+  gate: undefined, // TODO(PR11): durable Neon-backed gate (store.checkScanRate) before enabling
   version: '0.1.0',
 });
 

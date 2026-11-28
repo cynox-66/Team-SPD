@@ -1,12 +1,9 @@
 /**
  * Thin adapter from a Neon DATABASE_URL to the store module's `Sql` interface.
  *
- * The @neondatabase/serverless package is imported dynamically so this file
- * type-checks and builds before the dependency is integrated into
- * package.json (auditor owns the shared package/lock edit for PR11).
- * Ownership boundary is flexible: if the backend worker prefers to own the
- * connection/env wiring, this file can move there unchanged.
+ * The package is imported statically so the Vercel bundler traces it into the function.
  */
+import { neon } from '@neondatabase/serverless';
 import type { Sql } from './store.js';
 
 type NeonQueryFn = {
@@ -22,9 +19,7 @@ export async function createNeonSql(databaseUrl: string): Promise<Sql> {
   if (!databaseUrl || !databaseUrl.startsWith('postgres')) {
     throw new Error('DATABASE_URL is missing or not a Postgres connection string.');
   }
-  const specifier = '@neondatabase/serverless';
-  const mod = (await import(specifier)) as { neon: (url: string) => NeonQueryFn };
-  const q = mod.neon(databaseUrl);
+  const q = neon(databaseUrl) as unknown as NeonQueryFn;
   return async (text, params = []) => {
     if (typeof q.query === 'function') {
       return q.query(text, params);
