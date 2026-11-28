@@ -1,9 +1,13 @@
+import {
+  computeSnapshotFingerprint,
+  formatExportTextWithMap,
+  type ServiceMapSession,
+} from '../core/mapSession.js';
 import type { EngineResult, Snapshot } from '../types.js';
 import { DEFAULT_RULES } from '../m2/index.js';
 
 /**
  * Agreed M3b Brief Generator contract (docs/03-data-contract.md, docs/05-brief-format.md).
- * Once Satvik's M3b implementation merges, inject it here without changing the M3 UI.
  */
 export type BriefGenerator = (snapshot: Snapshot, result: EngineResult) => string;
 
@@ -11,6 +15,11 @@ export interface BriefOutput {
   text: string;
   source: 'm3b-generator' | 'ch009-fixture' | 'awaiting-m3b';
   statusNote: string;
+}
+
+export interface BuiltInReference {
+  snapshotId: string;
+  fingerprint: string;
 }
 
 function isDefaultRules(result: EngineResult): boolean {
@@ -27,9 +36,30 @@ function isDefaultRules(result: EngineResult): boolean {
   );
 }
 
+function isVerifiedBuiltInSnapshot(
+  snapshot: Snapshot,
+  session?: ServiceMapSession,
+  builtInReference?: BuiltInReference
+): boolean {
+  if (!session && !builtInReference) {
+    return true;
+  }
+  if (!session || session.source.origin !== 'built-in') {
+    return false;
+  }
+  if (!builtInReference) {
+    return true;
+  }
+  return (
+    session.id === builtInReference.snapshotId &&
+    snapshot.snapshot_id === builtInReference.snapshotId &&
+    computeSnapshotFingerprint(snapshot) === builtInReference.fingerprint
+  );
+}
+
 /**
  * Resolves the brief panel text using an injected M3b BriefGenerator when available,
- * or falls back cleanly to the CH009 fixture (without inventing a second brief format).
+ * or falls back cleanly to the CH009 fixture ONLY for the verified built-in map.
  */
 export function resolveBriefOutput(
   snapshot: Snapshot,
@@ -37,8 +67,16 @@ export function resolveBriefOutput(
   options: {
     generator?: BriefGenerator;
     ch009FixtureBrief?: string;
+    session?: ServiceMapSession;
+    builtInReference?: BuiltInReference;
   } = {}
 ): BriefOutput {
+  const verifiedBuiltIn = isVerifiedBuiltInSnapshot(
+    snapshot,
+    options.session,
+    options.builtInReference
+  );
+
   if (options.generator) {
     return {
       text: options.generator(snapshot, result),
@@ -48,6 +86,7 @@ export function resolveBriefOutput(
   }
 
   if (
+    verifiedBuiltIn &&
     options.ch009FixtureBrief &&
     result.change.change_id === 'CH009' &&
     result.change.component_id === 'S006' &&
@@ -71,6 +110,14 @@ export function resolveBriefOutput(
       `Pass a BriefGenerator implementation to generate dynamic briefs for non-CH009 changes and modified rules.`,
     source: 'awaiting-m3b',
     statusNote:
-      'No brief generator supplied. Select CH009 with default rules to view the exact fixture brief.',
+      'No brief generator supplied. Select CH009 with default rules on the built-in map to view the exact fixture brief.',
   };
+}
+
+export function formatBriefForCopy(
+  briefText: string,
+  session?: ServiceMapSession
+): string {
+  if (!session) return briefText;
+  return formatExportTextWithMap(briefText, session, true);
 }
