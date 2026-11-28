@@ -17,4 +17,6 @@
 | T13 Hand-check | 5 changes computed by hand by Sakshi match the engine, or each difference is explained. | Sakshi |
 | T14 Fixture | Brief generator reproduces `fixtures/ch009.brief.txt` from `fixtures/ch009.result.json`. | Satvik |
 
+T13 is derived from the original workbook and Rules sheet first, with assumptions written down. Only afterwards is it compared with the fixture or the engine. The fixture is not an answer key.
+
 The only independent correctness test is T13. T2 to T5 show the code is consistent with our reading of the rules, nothing more.
