@@ -119,31 +119,39 @@ describe('ip hashing and rate buckets', () => {
     assert.equal(a.ipHour, b.ipHour);
     assert.notEqual(a.ipHour, c.ipHour);
     assert.notEqual(a.globalHour, c.globalHour);
+    const nextDay = scanRateBucketKeys(h, new Date('2026-11-30T00:15:00Z'));
+    assert.equal(a.globalDay.length, nextDay.globalDay.length);
+    assert.notEqual(a.globalDay, nextDay.globalDay);
     assert.equal(readRateBucketKey(h, new Date('2026-11-29T00:15:59Z')), readRateBucketKey(h, new Date('2026-11-29T00:15:01Z')));
   });
 });
 
 describe('rate decisions', () => {
-  const limits = { scanPerIpPerMinute: 3, scanPerIpPerHour: 15, scanGlobalPerHour: 100, readPerIpPerMinute: 120 };
+  const limits = { scanPerIpPerMinute: 3, scanPerIpPerHour: 15, scanGlobalPerHour: 100, scanGlobalPerDay: 500, readPerIpPerMinute: 120 };
   const now = new Date('2026-11-29T00:15:30Z');
 
   it('allows when all counters are within limits', () => {
-    assert.deepEqual(decideScanRate({ ipMinute: 3, ipHour: 15, globalHour: 100 }, limits, now), { allowed: true });
+    assert.deepEqual(decideScanRate({ ipMinute: 3, ipHour: 15, globalHour: 100, globalDay: 500 }, limits, now), { allowed: true });
   });
 
   it('denies per-IP minute first with seconds until the next minute', () => {
-    const d = decideScanRate({ ipMinute: 4, ipHour: 1, globalHour: 1 }, limits, now);
+    const d = decideScanRate({ ipMinute: 4, ipHour: 1, globalHour: 1, globalDay: 1 }, limits, now);
     assert.deepEqual(d, { allowed: false, reason: 'ip_minute', retryAfterSeconds: 30 });
   });
 
   it('denies per-IP hour with seconds until the next hour', () => {
-    const d = decideScanRate({ ipMinute: 1, ipHour: 16, globalHour: 1 }, limits, now);
+    const d = decideScanRate({ ipMinute: 1, ipHour: 16, globalHour: 1, globalDay: 1 }, limits, now);
     assert.deepEqual(d, { allowed: false, reason: 'ip_hour', retryAfterSeconds: 2670 });
   });
 
   it('denies on the global hour budget', () => {
-    const d = decideScanRate({ ipMinute: 1, ipHour: 1, globalHour: 101 }, limits, now);
+    const d = decideScanRate({ ipMinute: 1, ipHour: 1, globalHour: 101, globalDay: 1 }, limits, now);
     assert.deepEqual(d, { allowed: false, reason: 'global_hour', retryAfterSeconds: 2670 });
+  });
+
+  it('denies on the global day budget with seconds until the next UTC day', () => {
+    const d = decideScanRate({ ipMinute: 1, ipHour: 1, globalHour: 1, globalDay: 501 }, limits, now);
+    assert.deepEqual(d, { allowed: false, reason: 'global_day', retryAfterSeconds: 86400 - 15 * 60 - 30 });
   });
 });
 
@@ -152,7 +160,7 @@ describe('checkScanRate', () => {
 
   it('increments all three counters in one atomic statement before work', async () => {
     const { sql, calls } = createFakeSql([
-      { match: 'INSERT INTO faultline_rate', rows: [{ ip_minute: 1, ip_hour: 5, global_hour: 42 }] },
+      { match: 'INSERT INTO faultline_rate', rows: [{ ip_minute: 1, ip_hour: 5, global_hour: 42, global_day: 42 }] },
     ]);
     const d = await checkScanRate(sql, 'iphash', SHARE_LIMITS, now);
     assert.deepEqual(d, { allowed: true });
@@ -161,12 +169,16 @@ describe('checkScanRate', () => {
     assert.equal(params[0], scanRateBucketKeys('iphash', now).ipMinute);
     assert.equal(params[1], scanRateBucketKeys('iphash', now).ipHour);
     assert.equal(params[2], scanRateBucketKeys('iphash', now).globalHour);
-    assert.equal(typeof params[3], 'string'); // rate-row expiry timestamp
+    assert.equal(params[3], scanRateBucketKeys('iphash', now).globalDay);
+    assert.equal(typeof params[4], 'string'); // short-window bucket expiry
+    assert.equal(typeof params[5], 'string'); // day-bucket expiry (longer)
+    assert.ok(Date.parse(String(params[5])) > Date.parse(String(params[4]))); // day rows must outlive the sweep window
+    assert.ok(calls[0].text.includes('DELETE FROM faultline_rate')); // rate path sweeps its own expired rows
   });
 
   it('denies when any counter crosses its limit', async () => {
     const { sql } = createFakeSql([
-      { match: 'INSERT INTO faultline_rate', rows: [{ ip_minute: 1, ip_hour: 1, global_hour: 500 }] },
+      { match: 'INSERT INTO faultline_rate', rows: [{ ip_minute: 1, ip_hour: 1, global_hour: 500, global_day: 1 }] },
     ]);
     const d = await checkScanRate(sql, 'iphash', SHARE_LIMITS, now);
     assert.equal(d.allowed, false);
@@ -220,19 +232,16 @@ describe('createShare', () => {
     assert.ok(calls[0].text.includes('DELETE FROM faultline_shares WHERE expires_at'));
   });
 
-  it('inserts then sweeps expired rows and enforces aggregate caps', async () => {
+  it('inserts with admission control and eviction in one atomic statement', async () => {
     const { sql, calls } = createFakeSql([
       { match: 'DELETE FROM faultline_shares WHERE expires_at', rows: [] },
       { match: 'SELECT id FROM faultline_shares WHERE cache_key', rows: [] },
       { match: 'INSERT INTO faultline_shares', rows: [{ id: 'new-id-abcdefghij1234' }] },
-      { match: 'DELETE FROM faultline_rate WHERE expires_at', rows: [] },
-      { match: 'LIMIT GREATEST', rows: [] },
-      { match: 't.running - t.payload_bytes <', rows: [] },
     ]);
     const r = await createShare(sql, BASE_INPUT);
     assert.deepEqual(r, { status: 'created', id: 'new-id-abcdefghij1234', path: '/app/?share=new-id-abcdefghij1234' });
 
-    assert.equal(calls.length, 6);
+    assert.equal(calls.length, 3);
     const insert = calls[2];
     assert.ok(insert.text === SHARE_INSERT_STATEMENT);
     assert.equal(insert.params[1], 'owner/some-repo'); // normalized repo
@@ -241,22 +250,25 @@ describe('createShare', () => {
     assert.equal(insert.params[4], `faultline-share/1|owner/some-repo|${SHA}|hosted-caps-v1`);
     assert.equal(insert.params[6], Buffer.byteLength(BASE_INPUT.graphJson, 'utf8'));
     assert.equal(insert.params[8], 'faultline-share/1');
-    // expired shares are swept first (unique cache_key index still sees them); caps after the insert
+    assert.equal(insert.params[10], 2_000); // row cap in the same statement
+    assert.equal(insert.params[11], 256 * 1024 * 1024); // byte cap in the same statement
+    // eviction runs inside the insert statement and counts this row's own bytes
+    assert.ok(insert.text.includes('evict_rows'));
+    assert.ok(insert.text.includes('evict_bytes'));
+    assert.ok(insert.text.includes('(SELECT count(*) FROM ins)'));
+    assert.ok(insert.text.includes('+ $7 - $12'));
+    // expired shares are swept before the lookup (unique cache_key index still sees them)
     assert.ok(calls[0].text.includes('DELETE FROM faultline_shares WHERE expires_at'));
-    assert.ok(calls[4].text.includes('LIMIT GREATEST'));
-    assert.ok(calls[5].text.includes('t.running - t.payload_bytes <'));
   });
 
   it('skips cache lookup and stores NULL cache key for moving refs', async () => {
     const { sql, calls } = createFakeSql([
       { match: 'DELETE FROM faultline_shares WHERE expires_at', rows: [] },
       { match: 'INSERT INTO faultline_shares', rows: [{ id: 'new-id-abcdefghij1234' }] },
-      { match: 'DELETE FROM faultline_rate WHERE expires_at', rows: [] },
-      { match: 'LIMIT GREATEST', rows: [] },
-      { match: 't.running - t.payload_bytes <', rows: [] },
     ]);
     const r = await createShare(sql, { ...BASE_INPUT, commitSha: null });
     assert.equal(r.status, 'created');
+    assert.equal(calls.length, 2); // sweep, then the single insert statement
     assert.equal(calls[1].params[3], null); // commit_sha
     assert.equal(calls[1].params[4], null); // cache_key
   });
@@ -272,17 +284,16 @@ describe('createShare', () => {
     assert.deepEqual(r, { status: 'cache_hit', id: 'winner-id-abcdefghij', path: '/app/?share=winner-id-abcdefghij' });
   });
 
-  it('does not fail a created share when housekeeping fails', async () => {
+  it('fails the share write closed when the atomic insert statement fails', async () => {
+    // Admission and eviction are part of the insert statement, so there is no
+    // post-success housekeeping to swallow; a statement failure surfaces as
+    // StoreUnavailableError and the scan envelope reports share separately.
     const { sql } = createFakeSql([
-      { match: 'DELETE FROM faultline_shares WHERE expires_at', rows: [], once: true },
+      { match: 'DELETE FROM faultline_shares WHERE expires_at', rows: [] },
       { match: 'SELECT id FROM faultline_shares WHERE cache_key', rows: [] },
-      { match: 'INSERT INTO faultline_shares', rows: [{ id: 'new-id-abcdefghij1234' }] },
-      { match: 'DELETE FROM faultline_rate', rows: [], error: new Error('down') },
-      { match: 'LIMIT GREATEST', rows: [] },
-      { match: 't.running - t.payload_bytes <', rows: [] },
+      { match: 'INSERT INTO faultline_shares', rows: [], error: new Error('down') },
     ]);
-    const r = await createShare(sql, BASE_INPUT);
-    assert.equal(r.status, 'created');
+    await assert.rejects(() => createShare(sql, BASE_INPUT), StoreUnavailableError);
   });
 
   it('wraps database failures in StoreUnavailableError', async () => {

@@ -25,8 +25,11 @@ export const STORE_SCHEMA_VERSION = 'faultline-share/1';
 /** Shares expire 30 days after creation; reads check expiry, writes sweep opportunistically. */
 export const SHARE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** Rate buckets live 2 hours past creation; they are only meaningful within their window anyway. */
+/** Minute/hour rate buckets live 2 hours past creation; they are only meaningful within their window anyway. */
 export const RATE_ROW_TTL_MS = 2 * 60 * 60 * 1000;
+
+/** Day buckets must outlive their window, or a 2-hour sweep would silently reset the daily budget. */
+export const RATE_DAY_ROW_TTL_MS = 48 * 60 * 60 * 1000;
 
 /** A share is refused above this serialized size. The graph is never truncated to fit. */
 export const MAX_SHARE_PAYLOAD_BYTES = 4 * 1024 * 1024;
@@ -44,6 +47,7 @@ export const SHARE_LIMITS = {
   scanPerIpPerMinute: 3,
   scanPerIpPerHour: 15,
   scanGlobalPerHour: 100,
+  scanGlobalPerDay: 500,
   readPerIpPerMinute: 120,
 } as const;
 
@@ -106,6 +110,7 @@ export type RateDenyReason =
   | 'ip_minute'
   | 'ip_hour'
   | 'global_hour'
+  | 'global_day'
   | 'read_minute';
 
 export type RateDecision =
@@ -116,6 +121,7 @@ export interface RateLimitValues {
   scanPerIpPerMinute: number;
   scanPerIpPerHour: number;
   scanGlobalPerHour: number;
+  scanGlobalPerDay: number;
   readPerIpPerMinute: number;
 }
 
@@ -167,15 +173,21 @@ function utcHourStamp(d: Date): string {
   return d.toISOString().slice(0, 13).replace(/[-T]/g, '');
 }
 
+function utcDayStamp(d: Date): string {
+  return d.toISOString().slice(0, 10).replace(/-/g, '');
+}
+
 export function scanRateBucketKeys(ipHash: string, now: Date): {
   ipMinute: string;
   ipHour: string;
   globalHour: string;
+  globalDay: string;
 } {
   return {
     ipMinute: `scan|ip|${ipHash}|m|${utcMinuteStamp(now)}`,
     ipHour: `scan|ip|${ipHash}|h|${utcHourStamp(now)}`,
     globalHour: `scan|global|h|${utcHourStamp(now)}`,
+    globalDay: `scan|global|d|${utcDayStamp(now)}`,
   };
 }
 
@@ -191,21 +203,42 @@ function secondsUntilNextHour(now: Date): number {
   return Math.max(1, 3600 - now.getUTCMinutes() * 60 - now.getUTCSeconds());
 }
 
-/** One statement, atomic: all three counters increment together and return their new values. */
-export const SCAN_RATE_STATEMENT = `WITH a AS (
-  INSERT INTO faultline_rate (bucket, n, expires_at) VALUES ($1, 1, $4)
+function secondsUntilNextDay(now: Date): number {
+  return Math.max(1, 86400 - now.getUTCHours() * 3600 - now.getUTCMinutes() * 60 - now.getUTCSeconds());
+}
+
+/**
+ * One statement, atomic: expired counter rows are swept and all four counters
+ * (ip-minute, ip-hour, global-hour, global-day) increment together before any
+ * scan work. Sweeping on the rate path itself keeps denied/read keys from
+ * accumulating without a separate writer. $5 expires short-window buckets
+ * (now + 2h); $6 expires the day bucket (now + 48h).
+ */
+export const SCAN_RATE_STATEMENT = `WITH sweep AS (
+  DELETE FROM faultline_rate WHERE expires_at <= now() RETURNING 1
+), a AS (
+  INSERT INTO faultline_rate (bucket, n, expires_at) VALUES ($1, 1, $5)
   ON CONFLICT (bucket) DO UPDATE SET n = faultline_rate.n + 1 RETURNING n
 ), b AS (
-  INSERT INTO faultline_rate (bucket, n, expires_at) VALUES ($2, 1, $4)
+  INSERT INTO faultline_rate (bucket, n, expires_at) VALUES ($2, 1, $5)
   ON CONFLICT (bucket) DO UPDATE SET n = faultline_rate.n + 1 RETURNING n
 ), c AS (
-  INSERT INTO faultline_rate (bucket, n, expires_at) VALUES ($3, 1, $4)
+  INSERT INTO faultline_rate (bucket, n, expires_at) VALUES ($3, 1, $5)
+  ON CONFLICT (bucket) DO UPDATE SET n = faultline_rate.n + 1 RETURNING n
+), d AS (
+  INSERT INTO faultline_rate (bucket, n, expires_at) VALUES ($4, 1, $6)
   ON CONFLICT (bucket) DO UPDATE SET n = faultline_rate.n + 1 RETURNING n
 )
-SELECT (SELECT n FROM a) AS ip_minute, (SELECT n FROM b) AS ip_hour, (SELECT n FROM c) AS global_hour`;
+SELECT (SELECT n FROM a) AS ip_minute, (SELECT n FROM b) AS ip_hour,
+       (SELECT n FROM c) AS global_hour, (SELECT n FROM d) AS global_day`;
 
-export const READ_RATE_STATEMENT = `INSERT INTO faultline_rate (bucket, n, expires_at) VALUES ($1, 1, $2)
-ON CONFLICT (bucket) DO UPDATE SET n = faultline_rate.n + 1 RETURNING n`;
+export const READ_RATE_STATEMENT = `WITH sweep AS (
+  DELETE FROM faultline_rate WHERE expires_at <= now() RETURNING 1
+), r AS (
+  INSERT INTO faultline_rate (bucket, n, expires_at) VALUES ($1, 1, $2)
+  ON CONFLICT (bucket) DO UPDATE SET n = faultline_rate.n + 1 RETURNING n
+)
+SELECT n FROM r`;
 
 async function run(sql: Sql, text: string, params: readonly unknown[]): Promise<Array<Record<string, unknown>>> {
   try {
@@ -216,7 +249,7 @@ async function run(sql: Sql, text: string, params: readonly unknown[]): Promise<
 }
 
 export function decideScanRate(
-  counts: { ipMinute: number; ipHour: number; globalHour: number },
+  counts: { ipMinute: number; ipHour: number; globalHour: number; globalDay: number },
   limits: RateLimitValues,
   now: Date
 ): RateDecision {
@@ -228,6 +261,9 @@ export function decideScanRate(
   }
   if (counts.globalHour > limits.scanGlobalPerHour) {
     return { allowed: false, reason: 'global_hour', retryAfterSeconds: secondsUntilNextHour(now) };
+  }
+  if (counts.globalDay > limits.scanGlobalPerDay) {
+    return { allowed: false, reason: 'global_day', retryAfterSeconds: secondsUntilNextDay(now) };
   }
   return { allowed: true };
 }
@@ -246,13 +282,22 @@ export async function checkScanRate(
 ): Promise<RateDecision> {
   const keys = scanRateBucketKeys(ipHash, now);
   const expiresAt = new Date(now.getTime() + RATE_ROW_TTL_MS).toISOString();
-  const rows = await run(sql, SCAN_RATE_STATEMENT, [keys.ipMinute, keys.ipHour, keys.globalHour, expiresAt]);
+  const dayExpiresAt = new Date(now.getTime() + RATE_DAY_ROW_TTL_MS).toISOString();
+  const rows = await run(sql, SCAN_RATE_STATEMENT, [
+    keys.ipMinute,
+    keys.ipHour,
+    keys.globalHour,
+    keys.globalDay,
+    expiresAt,
+    dayExpiresAt,
+  ]);
   const row = rows[0] ?? {};
   return decideScanRate(
     {
       ipMinute: Number(row.ip_minute ?? 1),
       ipHour: Number(row.ip_hour ?? 1),
       globalHour: Number(row.global_hour ?? 1),
+      globalDay: Number(row.global_day ?? 1),
     },
     limits,
     now
@@ -279,37 +324,49 @@ export async function checkReadRate(
 export const SHARE_CACHE_LOOKUP_STATEMENT =
   'SELECT id FROM faultline_shares WHERE cache_key = $1 AND expires_at > now()';
 
-export const SHARE_INSERT_STATEMENT = `INSERT INTO faultline_shares
-  (id, repo, ref, commit_sha, cache_key, payload, payload_bytes, source, scanner_version, schema_version, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, 'github-public', $8, $9, $10)
-ON CONFLICT (cache_key) WHERE cache_key IS NOT NULL DO NOTHING
-RETURNING id`;
+/**
+ * Insert + admission control + eviction in ONE statement (one transaction):
+ * the aggregate caps count this row's own contribution, so a write can never
+ * leave storage over cap once it commits. Concurrent writers each see the
+ * pre-statement snapshot, so a burst can transiently overshoot by at most
+ * (concurrent writers x max payload); the next committed write corrects it.
+ * Caps: $11 max rows, $12 max bytes; $7 (this row's bytes) counts toward the
+ * byte excess because data-modifying CTEs do not see each other's effects.
+ */
+export const SHARE_INSERT_STATEMENT = `WITH ins AS (
+  INSERT INTO faultline_shares
+    (id, repo, ref, commit_sha, cache_key, payload, payload_bytes, source, scanner_version, schema_version, expires_at)
+  VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, 'github-public', $8, $9, $10)
+  ON CONFLICT (cache_key) WHERE cache_key IS NOT NULL DO NOTHING
+  RETURNING id
+), evict_rows AS (
+  DELETE FROM faultline_shares WHERE id IN (
+    SELECT id FROM faultline_shares ORDER BY created_at ASC, id ASC
+    LIMIT GREATEST(0, (SELECT count(*) FROM faultline_shares) + (SELECT count(*) FROM ins) - $11)
+  ) RETURNING 1
+), evict_bytes AS (
+  DELETE FROM faultline_shares WHERE id IN (
+    SELECT id FROM (
+      SELECT id, payload_bytes, SUM(payload_bytes) OVER (ORDER BY created_at ASC, id ASC) AS running
+      FROM faultline_shares
+    ) t
+    WHERE t.running - t.payload_bytes < GREATEST(0, (SELECT COALESCE(SUM(payload_bytes), 0) FROM faultline_shares) + $7 - $12)
+  ) RETURNING 1
+)
+SELECT id FROM ins`;
 
 export const SHARE_SELECT_STATEMENT = `SELECT id, repo, ref, commit_sha, scanner_version, schema_version, created_at, expires_at, payload
 FROM faultline_shares WHERE id = $1 AND expires_at > now()`;
 
 const SWEEP_EXPIRED_SHARES = 'DELETE FROM faultline_shares WHERE expires_at <= now()';
-const SWEEP_EXPIRED_RATES = 'DELETE FROM faultline_rate WHERE expires_at <= now()';
-
-const EVICT_ROW_EXCESS = `DELETE FROM faultline_shares WHERE id IN (
-  SELECT id FROM faultline_shares ORDER BY created_at ASC, id ASC
-  LIMIT GREATEST(0, (SELECT count(*) FROM faultline_shares) - $1)
-)`;
-
-const EVICT_BYTE_EXCESS = `DELETE FROM faultline_shares WHERE id IN (
-  SELECT id FROM (
-    SELECT id, payload_bytes, SUM(payload_bytes) OVER (ORDER BY created_at ASC, id ASC) AS running
-    FROM faultline_shares
-  ) t
-  WHERE t.running - t.payload_bytes < GREATEST(0, (SELECT COALESCE(SUM(payload_bytes), 0) FROM faultline_shares) - $1)
-)`;
 
 /**
  * Store a public-scan graph and return its share id. Refuses payloads above
  * the cap outright (status 'too_large'); the graph is never truncated.
- * After each write, expired rows are swept and aggregate caps enforced by
- * evicting the oldest shares, so a flood of shares cannot grow storage
- * without bound.
+ * Expired rows are swept before the cache lookup/insert (the unique cache_key
+ * index still sees them), and the insert itself enforces the aggregate row
+ * and byte caps atomically (see SHARE_INSERT_STATEMENT), so a flood of
+ * shares cannot grow storage without bound.
  */
 export async function createShare(
   sql: Sql,
@@ -354,9 +411,11 @@ export async function createShare(
     input.scannerVersion,
     STORE_SCHEMA_VERSION,
     expiresAt,
+    maxRows,
+    maxBytes,
   ]);
 
-  let finalId = inserted[0]?.id;
+  const finalId = inserted[0]?.id;
   if (typeof finalId !== 'string') {
     // Lost an insert race on the same cache key; serve the winner.
     const hit = cacheKey ? await run(sql, SHARE_CACHE_LOOKUP_STATEMENT, [cacheKey]) : [];
@@ -365,19 +424,6 @@ export async function createShare(
       throw new StoreUnavailableError('Share insert conflicted but no existing row was found.');
     }
     return { status: 'cache_hit', id: existing, path: sharePath(existing) };
-  }
-
-  // Housekeeping is best effort: the share already exists, so a failure here must not fail the scan.
-  for (const [text, params] of [
-    [SWEEP_EXPIRED_RATES, []],
-    [EVICT_ROW_EXCESS, [maxRows]],
-    [EVICT_BYTE_EXCESS, [maxBytes]],
-  ] as Array<[string, unknown[]]>) {
-    try {
-      await run(sql, text, params);
-    } catch {
-      /* ignored; next write retries */
-    }
   }
 
   return { status: 'created', id: finalId, path: sharePath(finalId) };
