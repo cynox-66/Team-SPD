@@ -9,6 +9,7 @@ import {
   resolveDefaultRepoRoot,
   VIEW_RESOURCE_URI,
 } from './handlers.js';
+import { handleWhatIfEdge } from './whatifTool.js';
 
 export interface CreateServerOptions {
   repoRoot?: string;
@@ -20,10 +21,18 @@ const LabelOrderSchema = z.enum([
   'High>Uncertain>Degraded',
 ]);
 
+const WhatIfAssumptionSchema = z.enum([
+  'confirm',
+  'confirm-as-hard',
+  'confirm-as-soft',
+  'absent',
+]);
+
 /**
- * Create the read-only Team SPD PS-04 MCP server with two tools:
+ * Create the read-only Team SPD PS-04 MCP server with three tools:
  * - `analyse_change`
  * - `get_service_path`
+ * - `what_if_edge`
  */
 export function createBeforeItBreaksServer(
   snapshot: Snapshot,
@@ -96,6 +105,12 @@ export function createBeforeItBreaksServer(
           .boolean()
           .optional()
           .describe('Whether to include verify_first ranking (default: true)'),
+        include_owner_plan: z
+          .boolean()
+          .optional()
+          .describe(
+            'Whether to append owner-by-owner contract verification questions (default: false)'
+          ),
       },
       annotations: {
         readOnlyHint: true,
@@ -172,6 +187,63 @@ export function createBeforeItBreaksServer(
     async (args) => {
       try {
         const { text, structured } = handleGetServicePath(snapshot, args);
+        return {
+          content: [{ type: 'text', text }],
+          structuredContent: structured as unknown as Record<string, unknown>,
+        };
+      } catch (err) {
+        return {
+          content: [{ type: 'text', text: formatSafeToolError(err) }],
+          isError: true,
+        };
+      }
+    }
+  );
+
+  server.registerTool(
+    'what_if_edge',
+    {
+      title: 'Hypothetical Edge What-If Comparison',
+      description:
+        'Read-only hypothetical sensitivity check for one Uncertain edge. Compares baseline impact against confirming (keeping known Hard/Soft strength, or explicitly assuming Hard/Soft when Unknown) or removing the edge. Never modifies the snapshot.',
+      inputSchema: {
+        change_id: z
+          .string()
+          .optional()
+          .describe('Practice change ID from the workbook, e.g. CH009 (defaults to CH009)'),
+        component_id: z
+          .string()
+          .optional()
+          .describe('Changed service ID for an unseen change, e.g. S006'),
+        change_type: z
+          .string()
+          .optional()
+          .describe('Change type for an unseen change, e.g. "Unavailable"'),
+        schema_incompatible_first_hop_types: z
+          .array(ContractTypeSchema)
+          .optional(),
+        label_order: LabelOrderSchema.optional(),
+        root_listed_in_affected: z.boolean().optional(),
+        edge_id: z
+          .string()
+          .describe('Uncertain dependency edge ID to test, e.g. L097'),
+        assume: WhatIfAssumptionSchema.describe(
+          'Hypothetical assumption: confirm (Hard/Soft only), confirm-as-hard (Unknown only), confirm-as-soft (Unknown only), or absent'
+        ),
+      },
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: {
+        ui: { resourceUri: VIEW_RESOURCE_URI },
+      },
+    },
+    async (args) => {
+      try {
+        const { text, structured } = handleWhatIfEdge(snapshot, args);
         return {
           content: [{ type: 'text', text }],
           structuredContent: structured as unknown as Record<string, unknown>,

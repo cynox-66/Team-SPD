@@ -1,3 +1,4 @@
+import type { ServiceMapSession } from '../core/mapSession.js';
 import type {
   ChangeInput,
   ContractType,
@@ -12,6 +13,7 @@ import {
   resolveBriefOutput,
   type BriefGenerator,
   type BriefOutput,
+  type BuiltInReference,
 } from './briefAdapter.js';
 import { buildGraphModel, type GraphModel } from './graphModel.js';
 import { buildServiceEvidence, type ServiceEvidenceView } from './evidenceText.js';
@@ -42,6 +44,8 @@ export interface WorkbenchControllerOptions {
   initialChangeId?: string;
   briefGenerator?: BriefGenerator;
   ch009FixtureBrief?: string;
+  session?: ServiceMapSession;
+  builtInReference?: BuiltInReference;
 }
 
 function areRulesDefault(rules: RulesConfig): boolean {
@@ -67,6 +71,8 @@ export class WorkbenchController {
   private readonly snapshot: Snapshot;
   private readonly briefGenerator?: BriefGenerator;
   private readonly ch009FixtureBrief?: string;
+  private readonly session?: ServiceMapSession;
+  private readonly builtInReference?: BuiltInReference;
   private state: WorkbenchState;
   private listeners: Array<(state: WorkbenchState) => void> = [];
 
@@ -74,6 +80,8 @@ export class WorkbenchController {
     this.snapshot = options.snapshot;
     this.briefGenerator = options.briefGenerator;
     this.ch009FixtureBrief = options.ch009FixtureBrief;
+    this.session = options.session;
+    this.builtInReference = options.builtInReference;
 
     const defaultChange =
       this.snapshot.changes.find((c) => c.change_id === (options.initialChangeId ?? 'CH009')) ??
@@ -169,6 +177,8 @@ export class WorkbenchController {
       const brief = resolveBriefOutput(this.snapshot, result, {
         generator: this.briefGenerator,
         ch009FixtureBrief: this.ch009FixtureBrief,
+        session: this.session,
+        builtInReference: this.builtInReference,
       });
 
       this.state = {

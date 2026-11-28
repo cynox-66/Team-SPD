@@ -24,7 +24,7 @@ const LABEL_BLOCKS: ReadonlyArray<{ label: RiskLabel; heading: string }> = [
 ];
 
 /** Collapse newlines/control chars so untrusted data fields cannot inject fake sections. */
-function cleanText(value: string | undefined, fallback = 'Unknown'): string {
+export function cleanText(value: string | undefined, fallback = 'Unknown'): string {
   if (!value) return fallback;
   const normalized = value.replace(/[\r\n\t\x00-\x1f\x7f]+/g, ' ').trim();
   return normalized.length > 0 ? normalized : fallback;
