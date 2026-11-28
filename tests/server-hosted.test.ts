@@ -88,6 +88,7 @@ function call(
 
 const goodHeaders = {
   Host: HOST,
+  'x-real-ip': '198.51.100.7',
   Origin: `https://${HOST}`,
   'Content-Type': 'application/json',
   'Sec-Fetch-Site': 'same-origin',
@@ -224,8 +225,8 @@ describe('hosted public scanner adapter', () => {
     };
     const p1 = await start({ gate: broken, githubTransport: transportFor(await smallZip()) });
     const r1 = await call(p1, 'POST', '/api/scan/github', goodHeaders, scanBody);
-    assert.equal(r1.status, 429);
-    assert.equal(JSON.parse(r1.body).error.code, 'RATE_LIMITED');
+    assert.equal(r1.status, 503);
+    assert.equal(JSON.parse(r1.body).error.code, 'SCANNER_UNAVAILABLE');
 
     const p2 = await start({
       gate: createMemoryGate(1),
@@ -237,6 +238,34 @@ describe('hosted public scanner adapter', () => {
     const second = await call(p2, 'POST', '/api/scan/github', hdr, scanBody);
     assert.equal(second.status, 429);
     assert.ok(second.headers['retry-after']);
+  });
+
+  it('rejects requests with no attributable client address', async () => {
+    const port = await start({ gate: allowGate(), allowNonDurableGate: true });
+    const { 'x-real-ip': _drop, ...noIp } = goodHeaders;
+    void _drop;
+    const res = await call(port, 'POST', '/api/scan/github', noIp, scanBody);
+    assert.equal(res.status, 400);
+    assert.equal(JSON.parse(res.body).error.code, 'CLIENT_UNIDENTIFIED');
+  });
+
+  it('enforces the cumulative inflated-bytes budget on actual output, not declared sizes', async () => {
+    const zip = new JSZip();
+    const body = 'a'.repeat(1_000_000);
+    for (let i = 0; i < 60; i++) {
+      zip.file(`b-HEAD/src/f${i}.ts`, `export const v${i} = "${body}";\n`);
+    }
+    const buf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+    const port = await start({
+      gate: allowGate(),
+      allowNonDurableGate: true,
+      githubTransport: transportFor(buf),
+    });
+    const res = await call(port, 'POST', '/api/scan/github', goodHeaders, scanBody);
+    assert.equal(res.status, 200);
+    const env = JSON.parse(res.body) as { notices: string[]; incomplete: boolean };
+    assert.equal(env.incomplete, true);
+    assert.ok(env.notices.some((n) => n.includes('48 MiB cumulative inflate budget')), env.notices.join('|'));
   });
 
   it('refuses archives whose declared expansion is over the hosted cap before any scan', async () => {

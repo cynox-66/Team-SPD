@@ -5,14 +5,16 @@ import {
 } from '../dist/src/server/hosted.js';
 
 const env = process.env;
-// Off unless explicitly switched on AND a durable shared gate is wired in. There is no env
-// switch for a per-instance gate: until the Neon-backed gate is wired, the scanner stays off.
+// Off unless explicitly switched on, and even then only with a durable shared gate.
+// There is no non-durable escape hatch in this entry point.
 const githubEnabled = env.FAULTLINE_HOSTED_GITHUB === 'on';
+let gate;
+// TODO(neon): construct the durable Neon gate here when the store patch is integrated.
 
 const handler = createHostedHandler({
   githubEnabled,
   allowedHosts: allowedHostsFromEnv(env),
-  gate: undefined, // TODO(PR11): durable Neon-backed gate (store.checkScanRate) before enabling
+  gate,
   version: '0.1.0',
 });
 
