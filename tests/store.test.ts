@@ -67,7 +67,7 @@ describe('share ids', () => {
   });
 
   it('sharePath builds the public path', () => {
-    assert.equal(sharePath('abc123_-XY'), '/s/abc123_-XY');
+    assert.equal(sharePath('abc123_-XY'), '/app/?share=abc123_-XY');
   });
 });
 
@@ -211,27 +211,29 @@ describe('createShare', () => {
 
   it('returns a cache hit for the same repo+commit+limits without inserting', async () => {
     const { sql, calls } = createFakeSql([
+      { match: 'DELETE FROM faultline_shares WHERE expires_at', rows: [] },
       { match: 'SELECT id FROM faultline_shares WHERE cache_key', rows: [{ id: 'existing-id-1234567890' }] },
     ]);
     const r = await createShare(sql, BASE_INPUT);
-    assert.deepEqual(r, { status: 'cache_hit', id: 'existing-id-1234567890', path: '/s/existing-id-1234567890' });
-    assert.equal(calls.length, 1);
+    assert.deepEqual(r, { status: 'cache_hit', id: 'existing-id-1234567890', path: '/app/?share=existing-id-1234567890' });
+    assert.equal(calls.length, 2); // expired sweep, then lookup
+    assert.ok(calls[0].text.includes('DELETE FROM faultline_shares WHERE expires_at'));
   });
 
   it('inserts then sweeps expired rows and enforces aggregate caps', async () => {
     const { sql, calls } = createFakeSql([
+      { match: 'DELETE FROM faultline_shares WHERE expires_at', rows: [] },
       { match: 'SELECT id FROM faultline_shares WHERE cache_key', rows: [] },
       { match: 'INSERT INTO faultline_shares', rows: [{ id: 'new-id-abcdefghij1234' }] },
-      { match: 'DELETE FROM faultline_shares WHERE expires_at', rows: [] },
       { match: 'DELETE FROM faultline_rate WHERE expires_at', rows: [] },
       { match: 'LIMIT GREATEST', rows: [] },
-      { match: 't.running <=', rows: [] },
+      { match: 't.running - t.payload_bytes <', rows: [] },
     ]);
     const r = await createShare(sql, BASE_INPUT);
-    assert.deepEqual(r, { status: 'created', id: 'new-id-abcdefghij1234', path: '/s/new-id-abcdefghij1234' });
+    assert.deepEqual(r, { status: 'created', id: 'new-id-abcdefghij1234', path: '/app/?share=new-id-abcdefghij1234' });
 
     assert.equal(calls.length, 6);
-    const insert = calls[1];
+    const insert = calls[2];
     assert.ok(insert.text === SHARE_INSERT_STATEMENT);
     assert.equal(insert.params[1], 'owner/some-repo'); // normalized repo
     assert.equal(insert.params[2], 'main');
@@ -239,34 +241,48 @@ describe('createShare', () => {
     assert.equal(insert.params[4], `faultline-share/1|owner/some-repo|${SHA}|hosted-caps-v1`);
     assert.equal(insert.params[6], Buffer.byteLength(BASE_INPUT.graphJson, 'utf8'));
     assert.equal(insert.params[8], 'faultline-share/1');
-    // maintenance runs after the insert
-    assert.ok(calls[2].text.includes('DELETE FROM faultline_shares WHERE expires_at'));
+    // expired shares are swept first (unique cache_key index still sees them); caps after the insert
+    assert.ok(calls[0].text.includes('DELETE FROM faultline_shares WHERE expires_at'));
     assert.ok(calls[4].text.includes('LIMIT GREATEST'));
-    assert.ok(calls[5].text.includes('t.running <='));
+    assert.ok(calls[5].text.includes('t.running - t.payload_bytes <'));
   });
 
   it('skips cache lookup and stores NULL cache key for moving refs', async () => {
     const { sql, calls } = createFakeSql([
-      { match: 'INSERT INTO faultline_shares', rows: [{ id: 'new-id-abcdefghij1234' }] },
       { match: 'DELETE FROM faultline_shares WHERE expires_at', rows: [] },
+      { match: 'INSERT INTO faultline_shares', rows: [{ id: 'new-id-abcdefghij1234' }] },
       { match: 'DELETE FROM faultline_rate WHERE expires_at', rows: [] },
       { match: 'LIMIT GREATEST', rows: [] },
-      { match: 't.running <=', rows: [] },
+      { match: 't.running - t.payload_bytes <', rows: [] },
     ]);
     const r = await createShare(sql, { ...BASE_INPUT, commitSha: null });
     assert.equal(r.status, 'created');
-    assert.equal(calls[0].params[3], null); // commit_sha
-    assert.equal(calls[0].params[4], null); // cache_key
+    assert.equal(calls[1].params[3], null); // commit_sha
+    assert.equal(calls[1].params[4], null); // cache_key
   });
 
   it('resolves insert races on the same cache key to the existing row', async () => {
     const { sql } = createFakeSql([
+      { match: 'DELETE FROM faultline_shares WHERE expires_at', rows: [], once: true },
       { match: 'SELECT id FROM faultline_shares', rows: [], once: true }, // pre-check: miss
       { match: 'INSERT INTO faultline_shares', rows: [], once: true }, // conflict: DO NOTHING
       { match: 'SELECT id FROM faultline_shares', rows: [{ id: 'winner-id-abcdefghij' }] },
     ]);
     const r = await createShare(sql, BASE_INPUT);
-    assert.deepEqual(r, { status: 'cache_hit', id: 'winner-id-abcdefghij', path: '/s/winner-id-abcdefghij' });
+    assert.deepEqual(r, { status: 'cache_hit', id: 'winner-id-abcdefghij', path: '/app/?share=winner-id-abcdefghij' });
+  });
+
+  it('does not fail a created share when housekeeping fails', async () => {
+    const { sql } = createFakeSql([
+      { match: 'DELETE FROM faultline_shares WHERE expires_at', rows: [], once: true },
+      { match: 'SELECT id FROM faultline_shares WHERE cache_key', rows: [] },
+      { match: 'INSERT INTO faultline_shares', rows: [{ id: 'new-id-abcdefghij1234' }] },
+      { match: 'DELETE FROM faultline_rate', rows: [], error: new Error('down') },
+      { match: 'LIMIT GREATEST', rows: [] },
+      { match: 't.running - t.payload_bytes <', rows: [] },
+    ]);
+    const r = await createShare(sql, BASE_INPUT);
+    assert.equal(r.status, 'created');
   });
 
   it('wraps database failures in StoreUnavailableError', async () => {
