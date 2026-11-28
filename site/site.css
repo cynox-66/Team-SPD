@@ -65,3 +65,4 @@ ol.steps>li,.card{min-width:0}
 @media(max-width:700px){.grid.two{grid-template-columns:minmax(0,1fr)}}
 .code{max-width:100%}
 input[type=text]{max-width:100%}
+.brand{min-height:44px}
