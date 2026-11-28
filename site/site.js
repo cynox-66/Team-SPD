@@ -16,7 +16,7 @@
   document.querySelectorAll('.code button').forEach(function(b){
     b.addEventListener('click', function(){
       var pre = b.parentNode.querySelector('pre'); if(/^Fix the paths/.test(pre.textContent)){return;}
-      var done = function(ok){ b.textContent = ok ? 'Copied' : 'Select + copy'; setTimeout(function(){ b.textContent = 'Copy'; }, 1800); };
+      var done = function(ok){ b.textContent = ok ? 'Copied' : 'Select + copy'; b.classList.toggle('setup-copied', ok); setTimeout(function(){ b.textContent = 'Copy'; b.classList.remove('setup-copied'); }, 1800); };
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(pre.textContent).then(function(){done(true);}, function(){selectAll(pre);done(false);});
       } else { selectAll(pre); done(false); }
@@ -39,4 +39,32 @@
     };
     repo.addEventListener('input', render); node.addEventListener('input', render); render();
   }
+})();
+
+/* Step progress interaction: /setup only. Fills the pill as you scroll,
+   marks the current step .setup-active, keeps aria-valuenow in sync.
+   Guarded: returns immediately on any page without .setup-progress. */
+(function(){
+  var bar = document.querySelector('.setup-progress');
+  var steps = document.querySelectorAll('.setup-page ol.steps > li');
+  if (!bar || !steps.length || !('IntersectionObserver' in window)) { return; }
+  var fill = bar.querySelector('.setup-progress-fill');
+  var label = bar.querySelector('.setup-progress-text');
+  var total = steps.length;
+  var setStep = function(n){
+    bar.setAttribute('aria-valuenow', n);
+    fill.style.width = (n / total * 100) + '%';
+    label.textContent = 'Step ' + n + ' of ' + total;
+    steps.forEach(function(li, i){ li.classList.toggle('setup-active', i === n - 1); });
+  };
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      if (en.isIntersecting) {
+        var idx = Array.prototype.indexOf.call(steps, en.target);
+        if (idx > -1) { setStep(idx + 1); }
+      }
+    });
+  }, { rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+  steps.forEach(function(li){ io.observe(li); });
+  setStep(1);
 })();
