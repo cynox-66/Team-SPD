@@ -114,6 +114,14 @@ const graphCanvasEl = el('div', {
   attrs: { role: 'img', 'aria-label': 'Interactive dependency impact map' },
 });
 const graphCycleBadge = el('span', { className: 'meta-pill' });
+const graphZoomLabel = el('span', {
+  className: 'meta-pill tabular',
+  attrs: { 'aria-label': 'Current zoom level' },
+});
+const graphMinimapEl = el('div', {
+  className: 'graph-minimap',
+  attrs: { 'aria-hidden': 'true' },
+});
 const evidenceBodySlot = el('div', { className: 'pane-body' });
 const rulesPanelSlot = el('div', { className: 'secondary-panel' });
 const briefPanelSlot = el('div', { className: 'secondary-panel' });
@@ -187,7 +195,8 @@ const codeView = new CodebaseModeView({
 const graphView = new DependencyGraphView(graphCanvasEl, {
   onSelectService: (id) => controller.selectService(id),
   onSelectEdge: (edgeId) => controller.selectEdge(edgeId),
-});
+}, graphMinimapEl);
+graphView.bindZoomLabel(graphZoomLabel);
 
 const helpLimitsBtn = el(
   'button',
@@ -214,6 +223,7 @@ const header = el('header', { className: 'app-header' }, [
 
 const graphToolbar = el('div', { className: 'graph-toolbar' }, [
   graphCycleBadge,
+  graphZoomLabel,
   el(
     'button',
     {
@@ -273,26 +283,33 @@ const graphLegend = el('div', { className: 'graph-legend' }, [
   el('span', { className: 'legend-item' }, ['Thick border = direct hop 1']),
 ]);
 
-const mainWorkbench = el('main', { className: 'workbench-grid' }, [
-  el('section', { className: 'pane', attrs: { 'aria-label': 'Affected services' } }, [
-    el('div', { className: 'pane-header' }, [el('h2', {}, ['Affected services'])]),
-    servicesFilterSlot,
-    servicesListSlot,
-  ]),
+const mainWorkbench = el('main', { className: 'workbench-grid svc-workbench-grid' }, [
   el('section', { className: 'pane graph-pane', attrs: { 'aria-label': 'Dependency map' } }, [
     el('div', { className: 'pane-header' }, [
-      el('h2', {}, ['Dependency map']),
+      el('div', { className: 'pane-title-group' }, [
+        el('h2', {}, ['Dependency map']),
+        el('p', { className: 'pane-subtitle' }, [
+          'Visualize service dependencies and failure propagation',
+        ]),
+      ]),
       graphToolbar,
     ]),
-    el('div', { className: 'graph-stage' }, [graphCanvasEl]),
+    el('div', { className: 'graph-stage' }, [graphCanvasEl, graphMinimapEl]),
     graphLegend,
   ]),
-  el('section', {
-    className: 'pane pane-evidence',
-    attrs: { 'aria-label': 'Evidence inspector' },
-  }, [
-    el('div', { className: 'pane-header' }, [el('h2', {}, ['Evidence inspector'])]),
-    evidenceBodySlot,
+  el('div', { className: 'side-stack' }, [
+    el('section', { className: 'pane', attrs: { 'aria-label': 'Affected services' } }, [
+      el('div', { className: 'pane-header' }, [el('h2', {}, ['Affected services'])]),
+      servicesFilterSlot,
+      servicesListSlot,
+    ]),
+    el('section', {
+      className: 'pane pane-evidence',
+      attrs: { 'aria-label': 'Evidence inspector' },
+    }, [
+      el('div', { className: 'pane-header' }, [el('h2', {}, ['Evidence inspector'])]),
+      evidenceBodySlot,
+    ]),
   ]),
 ]);
 
@@ -582,7 +599,7 @@ function setActiveMode(mode: MapKind): void {
     codeView.setVisible(false);
     servicePanelWrapper.removeAttribute('hidden');
     dropOverlay.textContent = 'Drop one .json snapshot file to load it in your browser';
-    graphView.fit();
+    graphView.focusRoot();
   }
 
   renderHeaderMeta(controller.getState());
@@ -1300,7 +1317,7 @@ function renderAffectedServices(state: WorkbenchState): void {
     const btn = el(
       'button',
       {
-        className: 'service-row-btn',
+        className: `service-row-btn row-${item.label.toLowerCase()}`,
         attrs: {
           type: 'button',
           'aria-current': isSelected ? 'true' : 'false',
