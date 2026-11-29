@@ -1,6 +1,6 @@
 # Privacy notice
 
-This notice covers the hosted Faultline demo at <https://faultline-team-spd.vercel.app/> and the share links it creates. It describes what the current code does. It is not a legal document and does not create or waive any legal rights.
+This notice covers the hosted Faultline demo at <https://faultline-team-spd.vercel.app/> and the share links it creates. It describes what the current code does.
 
 Last updated: 2026-11-29, against the code on `main`.
 
@@ -43,9 +43,9 @@ Each provider's own privacy policy applies to its systems. We have not audited t
 
 ## What the service does not do
 
-- Scan private repositories (it has no access to them)
-- Execute, install, or build scanned code
-- User accounts or sign-in of any kind
+- The hosted scanner cannot access private repositories; it has no credentials and only downloads public GitHub archives. (Local use is different: scanning your own folders happens entirely on your machine, under directories you explicitly allow.)
+- It never executes, installs, or builds scanned code, hosted or local.
+- It has no user accounts or sign-in of any kind.
 
 ## Contact
 
