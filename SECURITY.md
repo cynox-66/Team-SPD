@@ -1,16 +1,14 @@
-# Security policy
+# Security policy (draft)
+
+**Draft: the private reporting contact is still to be confirmed before this policy is finalized.**
 
 ## Reporting a vulnerability
 
-Email <devj2311@gmail.com> with:
+For ordinary, non-sensitive bugs, open an issue at <https://github.com/cynox-66/Team-SPD/issues>.
 
-- what you found and where (hosted demo, local server, MCP plugin, or CLI)
-- steps to reproduce
-- the impact you see
+For a suspected vulnerability, please do not open a public issue. A private reporting contact is being set up and will be published here. Until then, hold the details or reach the team through the same channel you reached this project.
 
-Please do not open a public GitHub issue for a suspected vulnerability. Email is the private channel for now; if private GitHub vulnerability reporting is enabled on this repository later, this file will be updated.
-
-Faultline is a student hackathon project maintained by a small team. Every report will be read and investigated, but we cannot promise response or fix times.
+Faultline is a student hackathon project maintained by a small team; there is no committed response or fix timeline.
 
 ## Scope
 
@@ -21,10 +19,6 @@ In scope:
 - the MCP server / plugin and the CLI
 
 Out of scope: the supplied PS-04 challenge dataset itself, and the organizers' own infrastructure.
-
-## Supported versions
-
-Only the latest `main` branch and the current hosted deployment receive fixes. The published npm package (`team-spd-faultline`) follows the repository.
 
 ## Built-in protections (current behavior)
 
