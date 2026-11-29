@@ -28,6 +28,7 @@ import {
   type CodeFocusGraph,
 } from './codeGraphModel.js';
 import { clearAndAppend, el } from './dom.js';
+import { attachFullscreenToggle } from './fullscreen.js';
 import { CodeScanPanel } from './scanPanel.js';
 import { requestShare, type CapabilitiesResult } from './serverClient.js';
 
@@ -97,7 +98,7 @@ export class CodebaseModeView {
   private includeImports = true;
   private includeTypeOnly = true;
   private nodeCap = 150;
-  private coverageExpanded = true;
+  private coverageExpanded = false;
   private serverNotices: string[] = [];
   private serverIncomplete = false;
   private readonly scanPanel: CodeScanPanel;
@@ -118,6 +119,8 @@ export class CodebaseModeView {
   private readonly graphControlsSlot: HTMLElement;
   private readonly graphCapSlot: HTMLElement;
   private readonly graphCanvasEl: HTMLElement;
+  private readonly focusGraphStageEl: HTMLElement;
+  private readonly focusGraphPaneEl: HTMLElement;
   private readonly inspectorBodySlot: HTMLElement;
 
   constructor(callbacks: CodeModeHostCallbacks) {
@@ -176,8 +179,9 @@ export class CodebaseModeView {
     this.graphCanvasEl = el('div', {
       className: 'graph-canvas',
       id: 'code-focus-graph',
-      attrs: { role: 'img', 'aria-label': 'Interactive file import focus graph' },
+      attrs: { role: 'img', tabindex: '0', 'aria-label': 'Interactive file import focus graph. Focus it, then use arrow keys to pan, plus and minus to zoom, 0 to fit.' },
     });
+    this.focusGraphStageEl = el('div', { className: 'graph-stage' }, [this.graphCanvasEl]);
 
     this.inspectorBodySlot = el('div', { className: 'pane-body' });
 
@@ -206,13 +210,13 @@ export class CodebaseModeView {
         this.leftSearchSlot,
         this.leftBodySlot,
       ]),
-      el('section', { className: 'pane graph-pane', attrs: { 'aria-label': 'Focus import graph' } }, [
+      this.focusGraphPaneEl = el('section', { className: 'pane graph-pane', attrs: { 'aria-label': 'Focus import graph' } }, [
         el('div', { className: 'pane-header' }, [
           el('h2', {}, ['Focus graph']),
           this.graphControlsSlot,
         ]),
         this.graphCapSlot,
-        el('div', { className: 'graph-stage' }, [this.graphCanvasEl]),
+        this.focusGraphStageEl,
         graphLegend,
       ]),
       el('section', {
@@ -237,7 +241,7 @@ export class CodebaseModeView {
       },
       [
         this.disclaimerSlot,
-        this.scanPanel.rootEl,
+        this.buildScanDisclosure(),
         this.alertsSlot,
         this.coverageSlot,
         this.emptySlot,
@@ -245,12 +249,18 @@ export class CodebaseModeView {
       ]
     );
 
+    attachFullscreenToggle({
+      stage: this.focusGraphStageEl,
+      target: this.focusGraphPaneEl,
+      label: 'focus graph',
+    });
+
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
         if (!this.cy) return;
         if (this.rootEl.hasAttribute('hidden')) return;
         this.cy.resize();
-        this.cy.fit(undefined, 28);
+        this.fitReadable(28);
       });
       this.resizeObserver.observe(this.graphCanvasEl);
     }
@@ -306,7 +316,7 @@ export class CodebaseModeView {
     this.includeImports = true;
     this.includeTypeOnly = true;
     this.nodeCap = 150;
-    this.coverageExpanded = true;
+    this.coverageExpanded = false;
     this.scanPanel.setSessionContext({
       scannedAt: session.graph.scanned_at,
       isServerSession: session.source.origin === 'server',
@@ -321,7 +331,7 @@ export class CodebaseModeView {
       this.render();
       if (this.cy) {
         this.cy.resize();
-        this.cy.fit(undefined, 28);
+        this.fitReadable(28);
       }
     } else {
       this.rootEl.setAttribute('hidden', 'true');
@@ -456,6 +466,11 @@ export class CodebaseModeView {
           el('span', { className: 'meta-pill tabular' }, [
             `${graph.stats.files} files · ${graph.stats.edges} edges · ${graph.stats.unresolved} unresolved · ${cyc.runtime.length} runtime cycle(s)`,
           ]),
+          graph.warnings.length > 0
+            ? el('span', { className: 'meta-pill code-cov-warn-pill' }, [
+                `${graph.warnings.length} warning(s), open for details`,
+              ])
+            : null,
         ]),
         el('div', { className: 'collapsible-body code-coverage-body' }, [
           el('div', { className: 'code-coverage-grid' }, [
@@ -1074,26 +1089,26 @@ export class CodebaseModeView {
         {
           selector: 'node.role-selected',
           style: {
-            'background-color': '#0f172a',
-            'border-color': '#0f172a',
+            'background-color': '#f4f5ef',
+            'border-color': '#f4f5ef',
             'border-width': 2.5,
-            color: '#ffffff',
+            color: '#0a0a0a',
           },
         },
         {
           selector: 'node.role-importer',
           style: {
-            'background-color': '#eff6ff',
-            'border-color': '#1d4ed8',
-            color: '#1e3a8a',
+            'background-color': '#0f2a3a',
+            'border-color': '#38bdf8',
+            color: '#bae6fd',
           },
         },
         {
           selector: 'node.role-import',
           style: {
-            'background-color': '#f0fdf4',
-            'border-color': '#15803d',
-            color: '#14532d',
+            'background-color': '#12301f',
+            'border-color': '#4ade80',
+            color: '#bbf7d0',
           },
         },
         {
@@ -1101,7 +1116,7 @@ export class CodebaseModeView {
           style: {
             'border-style': 'double',
             'border-width': 3.5,
-            'border-color': '#9333ea',
+            'border-color': '#c084fc',
           },
         },
         {
@@ -1110,14 +1125,14 @@ export class CodebaseModeView {
             'curve-style': 'bezier',
             'target-arrow-shape': 'triangle',
             'arrow-scale': 0.9,
-            'line-color': '#475569',
-            'target-arrow-color': '#475569',
+            'line-color': '#b0b3a6',
+            'target-arrow-color': '#b0b3a6',
             width: 2,
             label: 'data(label)',
             'font-family': 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
             'font-size': 9,
-            color: '#334155',
-            'text-background-color': '#ffffff',
+            color: '#c0c2b8',
+            'text-background-color': '#141414',
             'text-background-opacity': 0.9,
             'text-background-padding': '2px',
           },
@@ -1126,8 +1141,8 @@ export class CodebaseModeView {
           selector: 'edge.edge-type-only',
           style: {
             'line-style': 'dashed',
-            'line-color': '#64748b',
-            'target-arrow-color': '#64748b',
+            'line-color': '#8a8d80',
+            'target-arrow-color': '#8a8d80',
             width: 1.6,
           },
         },
@@ -1135,20 +1150,46 @@ export class CodebaseModeView {
           selector: 'edge.edge-dynamic',
           style: {
             'line-style': 'dotted',
-            'line-color': '#0369a1',
-            'target-arrow-color': '#0369a1',
+            'line-color': '#38bdf8',
+            'target-arrow-color': '#38bdf8',
             width: 2.2,
           },
         },
         {
           selector: 'edge.edge-cycle',
           style: {
-            'line-color': '#9333ea',
-            'target-arrow-color': '#9333ea',
+            'line-color': '#c084fc',
+            'target-arrow-color': '#c084fc',
           },
         },
       ],
     });
+
+    this.fitReadable(36);
+
+    this.graphCanvasEl.onkeydown = (ev: KeyboardEvent) => {
+      const cy = this.cy;
+      if (!cy) return;
+      const step = 80;
+      const pan: Record<string, [number, number]> = {
+        ArrowLeft: [step, 0],
+        ArrowRight: [-step, 0],
+        ArrowUp: [0, step],
+        ArrowDown: [0, -step],
+      };
+      if (pan[ev.key]) {
+        cy.panBy({ x: pan[ev.key][0], y: pan[ev.key][1] });
+      } else if (ev.key === '+' || ev.key === '=') {
+        this.zoomIn();
+      } else if (ev.key === '-') {
+        this.zoomOut();
+      } else if (ev.key === '0') {
+        this.fit();
+      } else {
+        return;
+      }
+      ev.preventDefault();
+    };
 
     this.cy.on('tap', 'node', (evt) => {
       const id = evt.target.id();
@@ -1441,9 +1482,53 @@ export class CodebaseModeView {
     });
   }
 
+  /* Viewport only: fit the graph, but never shrink below a readable zoom.
+     Tall import graphs on large repos otherwise fit to a few pixels wide.
+     Below the floor we centre on the selected file and let the user pan. */
+  /* The scan/load controls stay one tap away; on narrow screens they start collapsed so the graph is higher. */
+  private buildScanDisclosure(): HTMLElement {
+    const d = el('details', { className: 'collapsible-panel scan-disclosure' }, [
+      el('summary', { className: 'collapsible-summary' }, [
+        el('span', {}, ['Scan or load a codebase']),
+        el('span', { className: 'control-disclosure-hint' }, ['GitHub URL, local folder or codegraph file']),
+      ]),
+      this.scanPanel.rootEl,
+    ]) as HTMLDetailsElement;
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const narrow = window.matchMedia('(max-width: 820px)');
+      d.open = !narrow.matches;
+      narrow.addEventListener?.('change', (ev) => {
+        d.open = !ev.matches;
+      });
+    } else {
+      d.open = true;
+    }
+    return d;
+  }
+
+  private fitReadable(padding: number): void {
+    const cy = this.cy;
+    if (!cy) return;
+    cy.fit(undefined, padding);
+    const floor = 0.5;
+    if (cy.zoom() < floor) {
+      const sel = cy.nodes('.role-selected');
+      cy.zoom(floor);
+      if (sel.length > 0) {
+        cy.center(sel.first());
+      } else {
+        cy.center();
+      }
+    }
+    const stage = this.graphCanvasEl.parentElement;
+    if (stage && stage.scrollWidth > stage.clientWidth + 1) {
+      stage.scrollLeft = (stage.scrollWidth - stage.clientWidth) / 2;
+    }
+  }
+
   private fit(): void {
     if (!this.cy) return;
-    this.cy.fit(undefined, 36);
+    this.fitReadable(36);
   }
 
   destroyGraph(): void {
