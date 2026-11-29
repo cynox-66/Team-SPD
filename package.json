@@ -22,21 +22,19 @@
     "code:overview": "node dist/src/code/cli.js overview",
     "build:plugin": "node scripts/build-plugin.mjs"
   },
-  "dependencies": {
+  "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@neondatabase/serverless": "1.2.2",
-    "cytoscape": "^3.35.0",
-    "jszip": "^3.10.1",
-    "typescript": "5.9.3",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
     "@types/cytoscape": "^3.21.9",
     "@types/node": "^20.17.0",
+    "cytoscape": "^3.35.0",
     "exceljs": "^4.4.0",
+    "jszip": "^3.10.1",
     "tsx": "^4.19.0",
+    "typescript": "5.9.3",
     "vite": "^8.4.0",
-    "vite-plugin-singlefile": "^2.3.4"
+    "vite-plugin-singlefile": "^2.3.4",
+    "zod": "^4.6.7"
   },
   "license": "MIT",
   "bin": {
