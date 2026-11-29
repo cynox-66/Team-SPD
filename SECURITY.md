@@ -1,12 +1,14 @@
-# Security policy (draft)
-
-**Draft: the private reporting contact is still to be confirmed before this policy is finalized.**
+# Security policy
 
 ## Reporting a vulnerability
 
-For ordinary, non-sensitive bugs, open an issue at <https://github.com/cynox-66/Team-SPD/issues>.
+Email <devj2311@gmail.com> with:
 
-For a suspected vulnerability, please do not open a public issue. A private reporting contact is being set up and will be published here. Until then, hold the details or reach the team through the same channel you reached this project.
+- what you found and where (hosted demo, local server, MCP plugin, or CLI)
+- steps to reproduce
+- the impact you see
+
+Please do not open a public GitHub issue for a suspected vulnerability. For ordinary, non-sensitive bugs, an issue at <https://github.com/cynox-66/Team-SPD/issues> is fine.
 
 Faultline is a student hackathon project maintained by a small team; there is no committed response or fix timeline.
 
