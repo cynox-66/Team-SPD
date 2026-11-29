@@ -1,8 +1,8 @@
-# Privacy notice (draft)
+# Privacy notice
 
-This draft notice covers the hosted Faultline demo at <https://faultline-team-spd.vercel.app/> and the share links it creates. It describes what the current code does. It is not a legal document and does not create or waive any legal rights.
+This notice covers the hosted Faultline demo at <https://faultline-team-spd.vercel.app/> and the share links it creates. It describes what the current code does. It is not a legal document and does not create or waive any legal rights.
 
-Last updated: 2026-11-29, against the code on `main`. **Draft: the contact address is still to be confirmed before this notice is finalized.**
+Last updated: 2026-11-29, against the code on `main`.
 
 ## The short version
 
@@ -49,4 +49,4 @@ Each provider's own privacy policy applies to its systems. We have not audited t
 
 ## Contact
 
-Questions about this notice: open an issue at <https://github.com/cynox-66/Team-SPD/issues>. A direct contact address will be added here before this notice is finalized.
+Questions about this notice: email <devj2311@gmail.com> or open an issue at <https://github.com/cynox-66/Team-SPD/issues>.
