@@ -5,13 +5,13 @@
 <a class="sr" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
 <a class="brand" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="#d5ff40" stroke-width="2" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7 7l4 10M17 7l-4 10M7.5 6h9"/></svg>Faultline</a>
-<nav aria-label="Main"><a href="/#use" aria-current="page">Ways to use</a><a href="/#maps">Two maps</a><a href="/setup">Mac + Antigravity setup</a><a class="btn small" href="/app/">Open Faultline</a></nav>
+<nav aria-label="Main"><a href="/#use" aria-current="page">Ways to use</a><a href="/#maps">Two maps</a><a href="/setup">AI tool setup</a><a class="btn small" href="/app/">Open Faultline</a></nav>
 </div></header><main id="main">
 <div class="hero"><canvas id="scene" class="scene" role="img" aria-label="Interactive 3D dependency map. One changed node sits at the center, and the nodes that depend on it are lit as High, Degraded or Uncertain. Drag to rotate."></canvas><div class="wrap herogrid"><div>
 <p class="eyebrow">Read-only change-risk maps</p>
 <h1>See what a change can break, before you make it.</h1>
 <p class="lead">Faultline turns a dependency table or a JavaScript/TypeScript repo into a map you can click through. Pick a thing you plan to change and see who depends on it, and by which path.</p>
-<div class="btns"><a class="btn" href="/app/">Open Faultline</a><a class="btn alt" href="/setup">Set up on a Mac</a></div>
+<div class="btns"><a class="btn" href="/app/">Open Faultline</a><a class="btn alt" href="/setup">Set up your AI tool</a></div>
 <p class="fine">Runs in your browser. Read-only. Your uploaded files stay on your machine.</p>
 <ul class="art-legend" aria-hidden="true"><li><i class="k-high"></i>High</li><li><i class="k-warn"></i>Degraded</li><li><i class="k-unc"></i>Uncertain</li></ul>
 </div></div></div>
@@ -22,7 +22,7 @@
 <div class="card"><span class="tag ok">Available</span><h3>1. Browser workbench</h3><p>Open the app, explore the built-in PS-04 service map or a sample codebase, or load your own snapshot or <code class="i">codegraph.json</code> file.</p><p>Files you load are checked in your browser and are not uploaded.</p><a class="btn small" href="/app/">Open the workbench</a></div>
 <div class="card" id="hosted-card"><span class="tag warn" id="hosted-tag">Checking</span><h3>2. Scan a public GitHub repo</h3><p>In the workbench, open the <strong>Codebase map</strong> tab, paste a public github.com URL and get a code map of its JS/TS files.</p><p id="hosted-status" class="status" role="status">Checking whether hosted scanning is switched on.</p><a class="btn small alt" href="/app/">Open the workbench</a></div>
 <div class="card"><span class="tag ok">Available</span><h3>3. Scan a folder on your Mac</h3><p>Run the local companion server. It binds to 127.0.0.1 and reads only folders you allow with <code class="i">--allow-root</code>. A website cannot do this for you, so your code never leaves your machine.</p><div class="code"><pre>npm run serve -- --allow-root .</pre><button type="button">Copy</button></div></div>
-<div class="card"><span class="tag ok">Available</span><h3>4. Use it from Antigravity (MCP)</h3><p>Six read-only tools: three for the service map, three for a codebase scan. You add one entry to your MCP config by hand.</p><a class="btn small alt" href="/setup">Follow the Mac setup</a></div>
+<div class="card"><span class="tag ok">Available</span><h3>4. Use it from your AI tool (MCP)</h3><p>Six read-only tools: three for the service map, three for a codebase scan. Works with Claude Code, Antigravity, Codex or any MCP client.</p><a class="btn small alt" href="/setup">Follow the setup</a></div>
 </div></div></section>
 
 <section id="maps"><div class="wrap"><h2>Two maps, two different questions</h2>
