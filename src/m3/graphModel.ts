@@ -16,6 +16,7 @@ export interface GraphNodeData {
   hops: number;
   owner: string;
   criticality: string;
+  domain: string;
   limitingEdge: string | null;
   x: number;
   y: number;
@@ -31,6 +32,7 @@ export interface GraphEdgeData {
   isDirectFirstHop: boolean;
   isLimiting: boolean;
   isCycleReturn: boolean;
+  targetRisk: RiskLabel | 'Root';
 }
 
 export interface GraphModel {
@@ -77,43 +79,86 @@ export function buildGraphModel(snapshot: Snapshot, result: EngineResult): Graph
     layers.set(item.hops, list);
   }
 
-  const colSpacing = 240;
-  const rowSpacing = 92;
+  const colSpacing = 215;
+  const rowSpacing = 76;
   const nodes: GraphNodeData[] = [];
   const displayedNodeIds = new Set<string>();
   const hopByNode = new Map<string, number>();
 
-  const sortedHops = [...layers.keys()].sort((a, b) => a - b);
-  for (const hop of sortedHops) {
-    const entries = layers.get(hop)!;
-    entries.sort((a, b) => {
-      if (a.item && b.item) {
-        const riskDiff = RISK_SORT_ORDER[a.item.label] - RISK_SORT_ORDER[b.item.label];
-        if (riskDiff !== 0) return riskDiff;
-      }
-      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-    });
+  // Domain-band layout: every domain owns a contiguous band of rows across all
+  // hop columns, so dashed domain containers never overlap. Rows are assigned
+  // domain-by-domain (alphabetical), nodes within a domain ordered by hops,
+  // risk, then id. x stays the hop column; y is the node's global band row.
+  const bandGapRows = 1.5;
+  const allEntries: Array<{ id: string; item: AffectedService | null; hop: number }> = [];
+  for (const hop of [...layers.keys()].sort((a, b) => a - b)) {
+    for (const entry of layers.get(hop)!) allEntries.push({ ...entry, hop });
+  }
+  const domainNames = [...new Set(allEntries.filter((e) => e.hop > 0).map((e) => componentMap.get(e.id)?.domain ?? 'Other'))];
+  const minHopByDomain = new Map<string, number>();
+  for (const e of allEntries) {
+    if (e.hop === 0) continue;
+    const d = componentMap.get(e.id)?.domain ?? 'Other';
+    const cur = minHopByDomain.get(d);
+    if (cur === undefined || e.hop < cur) minHopByDomain.set(d, e.hop);
+  }
+  // Bands closest to the change come first, so the root's direct neighbours
+  // sit on the root's own row instead of a distant band.
+  const domains = domainNames.sort((a, b) => {
+    const hopDiff = (minHopByDomain.get(a) ?? 0) - (minHopByDomain.get(b) ?? 0);
+    return hopDiff !== 0 ? hopDiff : a < b ? -1 : 1;
+  });
 
-    const totalHeight = (entries.length - 1) * rowSpacing;
-    entries.forEach((entry, idx) => {
-      const comp = componentMap.get(entry.id);
-      const isRoot = entry.id === rootId;
-      displayedNodeIds.add(entry.id);
-      hopByNode.set(entry.id, hop);
-
-      nodes.push({
-        id: entry.id,
-        label: comp ? `${entry.id}\n${comp.name}` : entry.id,
-        name: comp?.name ?? entry.id,
-        role: isRoot ? 'root' : 'affected',
-        riskLabel: isRoot ? 'Root' : (entry.item?.label ?? 'Uncertain'),
-        hops: hop,
-        owner: comp?.owner ?? '',
-        criticality: comp?.criticality ?? '',
-        limitingEdge: entry.item?.limiting_edge ?? null,
-        x: hop * colSpacing,
-        y: idx * rowSpacing - totalHeight / 2,
+  // Within a band, nodes in the same hop column stack on consecutive rows;
+  // nodes in different hops sit side by side. Band height = tallest hop column.
+  const rowByNode = new Map<string, number>();
+  let bandStart = 0;
+  for (const domain of domains) {
+    const members = allEntries.filter((e) => e.hop > 0 && (componentMap.get(e.id)?.domain ?? 'Other') === domain);
+    const byHop = new Map<number, typeof members>();
+    for (const m of members) {
+      const list = byHop.get(m.hop) ?? [];
+      list.push(m);
+      byHop.set(m.hop, list);
+    }
+    let bandRows = 0;
+    for (const hopMembers of byHop.values()) {
+      hopMembers.sort((a, b) => {
+        if (a.item && b.item) {
+          const riskDiff = RISK_SORT_ORDER[a.item.label] - RISK_SORT_ORDER[b.item.label];
+          if (riskDiff !== 0) return riskDiff;
+        }
+        return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
       });
+      hopMembers.forEach((m, idx) => rowByNode.set(m.id, bandStart + idx));
+      bandRows = Math.max(bandRows, hopMembers.length);
+    }
+    bandStart += bandRows + bandGapRows;
+  }
+  // Rows start at the root's row (y = 0) and flow downward; no vertical
+  // centering, so hop-1 nodes sit beside the root.
+
+  for (const entry of allEntries) {
+    const hop = entry.hop;
+    const comp = componentMap.get(entry.id);
+    const isRoot = entry.id === rootId;
+    displayedNodeIds.add(entry.id);
+    hopByNode.set(entry.id, hop);
+    const rowIdx = isRoot ? null : rowByNode.get(entry.id)!;
+
+    nodes.push({
+      id: entry.id,
+      label: comp ? `${entry.id}\n${comp.name}` : entry.id,
+      name: comp?.name ?? entry.id,
+      role: isRoot ? 'root' : 'affected',
+      riskLabel: isRoot ? 'Root' : (entry.item?.label ?? 'Uncertain'),
+      hops: hop,
+      owner: comp?.owner ?? '',
+      criticality: comp?.criticality ?? '',
+      domain: comp?.domain ?? 'Other',
+      limitingEdge: entry.item?.limiting_edge ?? null,
+      x: hop * colSpacing,
+      y: isRoot ? 0 : rowIdx! * rowSpacing,
     });
   }
 
@@ -147,6 +192,7 @@ export function buildGraphModel(snapshot: Snapshot, result: EngineResult): Graph
       isDirectFirstHop: dep.provider_id === rootId,
       isLimiting: limitingEdgeIds.has(dep.edge_id),
       isCycleReturn: false,
+      targetRisk: dep.consumer_id === rootId ? 'Root' : (affectedById.get(dep.consumer_id)?.label ?? 'Uncertain'),
     });
   }
 
@@ -173,6 +219,7 @@ export function buildGraphModel(snapshot: Snapshot, result: EngineResult): Graph
         isDirectFirstHop: false,
         isLimiting: false,
         isCycleReturn: true,
+        targetRisk: dep.consumer_id === rootId ? 'Root' : (affectedById.get(dep.consumer_id)?.label ?? 'Uncertain'),
       });
     }
   }
@@ -188,6 +235,7 @@ export function buildGraphModel(snapshot: Snapshot, result: EngineResult): Graph
       hops: 0,
       owner: rootComp.owner,
       criticality: rootComp.criticality,
+      domain: rootComp.domain,
       limitingEdge: null,
       x: 0,
       y: 0,
