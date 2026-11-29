@@ -47,6 +47,7 @@ import { CodebaseModeView } from './codeMode.js';
 import { WorkbenchController, type RiskFilter, type WorkbenchState } from './controller.js';
 import { clearAndAppend, el } from './dom.js';
 import { DependencyGraphView } from './graphView.js';
+import { attachFullscreenToggle } from './fullscreen.js';
 import { HelpDialog } from './helpDialog.js';
 import { checkFileSizeBeforeRead, parseAndValidateUploadedMap } from './mapLoader.js';
 import { detectServerCapabilities } from './serverClient.js';
@@ -283,8 +284,8 @@ const graphLegend = el('div', { className: 'graph-legend' }, [
   el('span', { className: 'legend-item' }, ['Thick border = direct hop 1']),
 ]);
 
-const mainWorkbench = el('main', { className: 'workbench-grid svc-workbench-grid' }, [
-  el('section', { className: 'pane graph-pane', attrs: { 'aria-label': 'Dependency map' } }, [
+const dependencyGraphStageEl = el('div', { className: 'graph-stage' }, [graphCanvasEl, graphMinimapEl]);
+const dependencyGraphPaneEl = el('section', { className: 'pane graph-pane', attrs: { 'aria-label': 'Dependency map' } }, [
     el('div', { className: 'pane-header' }, [
       el('div', { className: 'pane-title-group' }, [
         el('h2', {}, ['Dependency map']),
@@ -294,9 +295,17 @@ const mainWorkbench = el('main', { className: 'workbench-grid svc-workbench-grid
       ]),
       graphToolbar,
     ]),
-    el('div', { className: 'graph-stage' }, [graphCanvasEl, graphMinimapEl]),
+    dependencyGraphStageEl,
     graphLegend,
-  ]),
+  ]);
+attachFullscreenToggle({
+  stage: dependencyGraphStageEl,
+  target: dependencyGraphPaneEl,
+  label: 'dependency map',
+});
+
+const mainWorkbench = el('main', { className: 'workbench-grid svc-workbench-grid' }, [
+  dependencyGraphPaneEl,
   el('div', { className: 'side-stack' }, [
     el('section', { className: 'pane', attrs: { 'aria-label': 'Affected services' } }, [
       el('div', { className: 'pane-header' }, [el('h2', {}, ['Affected services'])]),

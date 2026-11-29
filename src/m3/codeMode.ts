@@ -28,6 +28,7 @@ import {
   type CodeFocusGraph,
 } from './codeGraphModel.js';
 import { clearAndAppend, el } from './dom.js';
+import { attachFullscreenToggle } from './fullscreen.js';
 import { CodeScanPanel } from './scanPanel.js';
 import { requestShare, type CapabilitiesResult } from './serverClient.js';
 
@@ -118,6 +119,8 @@ export class CodebaseModeView {
   private readonly graphControlsSlot: HTMLElement;
   private readonly graphCapSlot: HTMLElement;
   private readonly graphCanvasEl: HTMLElement;
+  private readonly focusGraphStageEl: HTMLElement;
+  private readonly focusGraphPaneEl: HTMLElement;
   private readonly inspectorBodySlot: HTMLElement;
 
   constructor(callbacks: CodeModeHostCallbacks) {
@@ -178,6 +181,7 @@ export class CodebaseModeView {
       id: 'code-focus-graph',
       attrs: { role: 'img', tabindex: '0', 'aria-label': 'Interactive file import focus graph. Focus it, then use arrow keys to pan, plus and minus to zoom, 0 to fit.' },
     });
+    this.focusGraphStageEl = el('div', { className: 'graph-stage' }, [this.graphCanvasEl]);
 
     this.inspectorBodySlot = el('div', { className: 'pane-body' });
 
@@ -206,13 +210,13 @@ export class CodebaseModeView {
         this.leftSearchSlot,
         this.leftBodySlot,
       ]),
-      el('section', { className: 'pane graph-pane', attrs: { 'aria-label': 'Focus import graph' } }, [
+      this.focusGraphPaneEl = el('section', { className: 'pane graph-pane', attrs: { 'aria-label': 'Focus import graph' } }, [
         el('div', { className: 'pane-header' }, [
           el('h2', {}, ['Focus graph']),
           this.graphControlsSlot,
         ]),
         this.graphCapSlot,
-        el('div', { className: 'graph-stage' }, [this.graphCanvasEl]),
+        this.focusGraphStageEl,
         graphLegend,
       ]),
       el('section', {
@@ -244,6 +248,12 @@ export class CodebaseModeView {
         this.workbenchGrid,
       ]
     );
+
+    attachFullscreenToggle({
+      stage: this.focusGraphStageEl,
+      target: this.focusGraphPaneEl,
+      label: 'focus graph',
+    });
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
