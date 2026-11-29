@@ -24,7 +24,7 @@ Out of scope: the supplied PS-04 challenge dataset itself, and the organizers' o
 
 ## Built-in protections (current behavior)
 
-Faultline is read-only by design. As of 2026-11-29 the code enforces:
+Faultline is read-only against the code it scans: it never modifies, executes, or builds it. (The hosted service does write its own data - derived share graphs and rate-limit counters - to its database; see `PRIVACY.md`.) As of 2026-11-29 the code enforces:
 
 - **No code execution**: static import analysis only; it never runs `npm install`, build scripts, or repository code.
 - **Local server confinement**: binds to `127.0.0.1` only, with a strict Content Security Policy and a per-process `x-faultline-token` header.
