@@ -592,6 +592,42 @@ body {
   min-height: 420px;
 }
 
+/* Corner fullscreen toggle, present on every graph window */
+.graph-fullscreen-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  opacity: 0.85;
+}
+
+.graph-fullscreen-btn:hover,
+.graph-fullscreen-btn:focus-visible {
+  opacity: 1;
+}
+
+.graph-fullscreen-btn svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  display: block;
+}
+
+.graph-pane-fullscreen {
+  border-radius: 0;
+}
+
+.graph-pane-fullscreen .graph-stage,
+.graph-pane-fullscreen .graph-canvas {
+  min-height: 0;
+}
+
 .graph-legend {
   display: flex;
   align-items: center;
