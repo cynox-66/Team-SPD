@@ -19,6 +19,18 @@ Try it without installing anything: <https://faultline-team-spd.vercel.app/app/>
 
 Add it to your AI coding tool. You need Node.js 20.19 or later 20.x, or 22.12 or later (the range in `package.json`), and nothing else: the plugin ships prebuilt, so there is no `npm ci` and no build. The bundle was run on Node 20.19.0 and 22.23.5 only.
 
+**From npm (MCP server only):** install the package and point any MCP client at its `faultline` command. The server bundles the PS-04 snapshot, so no setup is needed; set `FAULTLINE_ALLOWED_ROOTS` to enable the codebase scan tools on one folder.
+
+```sh
+npm install -g team-spd-faultline
+
+# Claude Code
+claude mcp add faultline -- faultline
+# Codex
+codex mcp add faultline -- faultline
+# Any MCP client: run `faultline` (or `npx team-spd-faultline`) as a stdio server
+```
+
 **Claude Code (no clone needed):** run `/plugin marketplace add cynox-66/Team-SPD`, then `/plugin install faultline@team-spd`.
 
 For the other tools, clone once:

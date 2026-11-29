@@ -1,8 +1,7 @@
 {
-  "name": "team-spd-ps04",
+  "name": "team-spd-faultline",
   "version": "0.1.0",
-  "private": true,
-  "description": "Team SPD PS-04 Before It Breaks - Read-only change planning workspace",
+  "description": "Faultline: read-only change-impact maps as an MCP server - Team SPD, Innovedam 2026 PS-04",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -38,5 +37,27 @@
     "tsx": "^4.19.0",
     "vite": "^8.4.0",
     "vite-plugin-singlefile": "^2.3.4"
-  }
+  },
+  "license": "MIT",
+  "bin": {
+    "faultline": "bin/faultline.mjs"
+  },
+  "files": [
+    "bin",
+    "plugins/faultline/dist",
+    "plugins/faultline/THIRD_PARTY_LICENSES.md",
+    "snapshot.json"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cynox-66/Team-SPD.git"
+  },
+  "homepage": "https://faultline-team-spd.vercel.app",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "change-impact",
+    "dependencies",
+    "read-only"
+  ]
 }
