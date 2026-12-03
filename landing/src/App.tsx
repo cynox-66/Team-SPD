@@ -146,7 +146,7 @@ function Hero() {
                         dispersion={0.6}
                         scale={1}
                         mouseTilt
-                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', mixBlendMode: 'screen' }}
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
                       />
                     </span>
                   </span>

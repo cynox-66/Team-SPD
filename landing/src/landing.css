@@ -244,8 +244,11 @@ h1, h2, h3, p { margin: 0; }
   color: rgba(228, 255, 122, 0.85);
   white-space: nowrap;
 }
-/* The base stays in flow so the metallic canvas shrink-wraps the exact text
-   box; the canvas blends on top (screen) and adds the moving sheen. */
+/* Once WebGL is live, hide the fallback copy: the shader draws its own text,
+   and a second rasterized copy behind it never aligns pixel-perfect, which
+   reads as a doubled, smudged line. The base stays in flow (invisible) so
+   the canvas still shrink-wraps the exact text box. */
+.hero-title .metal:has(.metallic-paint[data-mp-active="true"]) .metal-base { opacity: 0; }
 .hero-title .metal canvas { display: block; }
 .hero-sub {
   margin-top: 20px;
