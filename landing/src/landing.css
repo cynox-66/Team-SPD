@@ -252,9 +252,10 @@ h1, h2, h3, p { margin: 0; }
 
 .hero-title {
   font-size: clamp(38px, 6.4vw, 74px);
+  font-variation-settings: 'opsz' 96;
   line-height: 1.04;
   letter-spacing: -0.03em;
-  font-weight: 800;
+  font-weight: 700;
   max-width: 13ch;
 }
 .hero-title .metal {
