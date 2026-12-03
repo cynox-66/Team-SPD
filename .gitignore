@@ -6,3 +6,5 @@ dist/
 
 # prebuilt plugin bundle is committed on purpose (scripts/build-plugin.mjs)
 !plugins/faultline/dist/
+.vercel
+.env*
