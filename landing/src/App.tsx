@@ -160,10 +160,10 @@ function Hero() {
                         text="See what moves."
                         fontFamily="'Bricolage Grotesque', 'Geist', sans-serif"
                         fontWeight={800}
-                        color="#d9ff3f"
+                        color="#eaff4f"
                         backgroundColor="transparent"
                         speed={0.35}
-                        dispersion={0.6}
+                        dispersion={0.42}
                         scale={1}
                         mouseTilt
                         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
@@ -399,10 +399,10 @@ function Sections() {
                     text="before you break it."
                     fontFamily="'Bricolage Grotesque', 'Geist', sans-serif"
                     fontWeight={800}
-                    color="#d9ff3f"
+                    color="#eaff4f"
                     backgroundColor="transparent"
                     speed={0.35}
-                    dispersion={0.6}
+                    dispersion={0.42}
                     scale={1}
                     mouseTilt={false}
                     style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
