@@ -2210,7 +2210,9 @@ setupDragAndDrop();
 mountWorkbench(activeSession);
 void detectServerCapabilities().then((cap) => {
   codeView.setCapabilities(cap);
-  const shareId = new URLSearchParams(window.location.search).get('share');
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('mode') === 'code') setActiveMode('code');
+  const shareId = params.get('share');
   if (shareId !== null) {
     setActiveMode('code');
     if (cap.served && cap.share === true) void codeView.loadSharedMap(shareId);

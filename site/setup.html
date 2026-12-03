@@ -5,7 +5,7 @@
 <a class="sr" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
 <a class="brand" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="#d5ff40" stroke-width="2" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="12" cy="19" r="2.5"/><path d="M7 7l4 10M17 7l-4 10M7.5 6h9"/></svg>Faultline</a>
-<nav aria-label="Main"><a href="/#use">Ways to use</a><a href="/#maps">Two maps</a><a href="/setup" aria-current="page">AI tool setup</a><a class="btn small" href="/app/">Open Faultline</a></nav>
+<nav aria-label="Main"><a href="/#ways">Ways to use</a><a href="/#maps">Two maps</a><a href="/setup" aria-current="page">AI tool setup</a><a class="btn small" href="/app/">Open Faultline</a></nav>
 </div></header><main id="main">
 <div class="wrap"><section><h1 class="h1">Set up Faultline in your AI coding tool</h1>
 <p class="sub">Pick your tool below and paste its commands yourself. Nothing on this site installs software or edits your files.</p>
@@ -39,6 +39,15 @@ node faultline/plugins/faultline/dist/src/m4/cli.mjs</pre><button type="button">
 <p class="hint">Verified: all six tools exercised over a live MCP stdio session - a change analysed, a service path traced, a folder scanned, reach and overview returned, and a hypothetical edge compared. Twenty automated MCP and plugin tests also pass.</p>
 
 <p>The plugin includes a short skill that tells the agent when to call each tool and how to word the results. A skill is only instructions. The tools come from the MCP server in the same plugin.</p>
+</section>
+
+<section><h2>Scan a folder without an AI tool</h2>
+<p>One command scans a JS/TS folder and opens the workbench on 127.0.0.1. It writes a <code class="i">codegraph.json</code> next to your project and never uploads anything:</p>
+<div class="code"><pre>npx github:cynox-66/Team-SPD scan .</pre><button type="button">Copy</button></div>
+<p>Prefer no install at all? Download the offline workbench as a single HTML file and load a <code class="i">codegraph.json</code> or snapshot in your browser:</p>
+<div class="code"><pre>curl -LO https://github.com/cynox-66/Team-SPD/releases/download/v0.2.0/faultline-offline.html
+curl -LO https://github.com/cynox-66/Team-SPD/releases/download/v0.2.0/faultline-standalone.mjs</pre><button type="button">Copy</button></div>
+<p class="hint">The offline HTML is the same workbench as <a href="/app/">/app/</a>, fully self-contained. The standalone <code class="i">.mjs</code> needs only Node.js 20.19+ (or 22.12+): <code class="i">node faultline-standalone.mjs scan .</code></p>
 </section>
 
 <section><h2>Let it scan your own folders</h2>
