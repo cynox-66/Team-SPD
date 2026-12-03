@@ -2,26 +2,48 @@
    Faultline landing — design system
    ========================================================================== */
 
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('./fonts/Bricolage-Grotesque.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist';
+  src: url('./fonts/Geist.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('./fonts/Geist-Mono.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  --bg: #0a0a0a;
-  --surface: rgba(22, 22, 22, 0.72);
-  --subtle: #1b1b1b;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --text: #f4f5ef;
-  --text2: #c0c2b8;
-  --muted: #8a8d80;
-  --accent: #d5ff40;
-  --accent-h: #e4ff7a;
-  --accent-soft: rgba(213, 255, 64, 0.12);
-  --accent-line: rgba(213, 255, 64, 0.38);
+  --bg: #060a06;
+  --surface: rgba(14, 20, 13, 0.72);
+  --subtle: #131c11;
+  --border: rgba(190, 230, 150, 0.1);
+  --border-strong: rgba(190, 230, 150, 0.2);
+  --text: #f2f6ec;
+  --text2: #b9c4ac;
+  --muted: #848f77;
+  --accent: #d9ff3f;
+  --accent-h: #eaff85;
+  --accent-soft: rgba(217, 255, 63, 0.12);
+  --accent-line: rgba(217, 255, 63, 0.38);
   --on-accent: #10140a;
-  --high: #f87171;
-  --degraded: #fbbf24;
-  --uncertain: #c084fc;
-  --font: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --high: #ff7a6b;
+  --degraded: #ffd166;
+  --uncertain: #c09bff;
+  --font: 'Geist', Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --serif: 'Bricolage Grotesque', 'Geist', Inter, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --r-lg: 20px;
   --r-md: 14px;
   --r-pill: 999px;
@@ -40,14 +62,15 @@ body {
   font: 16px/1.6 var(--font);
   color: var(--text);
   background:
-    radial-gradient(ellipse 55% 42% at 85% 6%, rgba(213, 255, 64, 0.09), transparent 65%),
-    radial-gradient(ellipse 45% 38% at 4% 55%, rgba(192, 194, 184, 0.06), transparent 65%),
-    radial-gradient(ellipse 50% 40% at 92% 90%, rgba(213, 255, 64, 0.05), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 82% 0%, rgba(74, 160, 60, 0.16), transparent 65%),
+    radial-gradient(ellipse 45% 38% at 4% 55%, rgba(217, 255, 63, 0.05), transparent 65%),
+    radial-gradient(ellipse 55% 42% at 90% 92%, rgba(46, 110, 50, 0.14), transparent 65%),
     var(--bg);
   background-attachment: fixed;
 }
 
-::selection { background: rgba(213, 255, 64, 0.3); }
+::selection { background: rgba(217, 255, 63, 0.3); }
+h1, h2, h3, h4 { font-family: var(--serif); }
 a { color: var(--accent); text-decoration: none; }
 a:hover { color: var(--accent-h); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
@@ -89,11 +112,17 @@ h1, h2, h3, p { margin: 0; }
   align-items: center;
   gap: 9px;
   color: var(--text);
-  font-weight: 700;
-  font-size: 17px;
-  letter-spacing: -0.01em;
+  font-family: var(--serif);
+  font-weight: 650;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  text-transform: lowercase;
 }
-.brand svg { width: 22px; height: 22px; flex: none; }
+.brand svg { width: 24px; height: 24px; flex: none; overflow: visible; }
+.brand .mk-half { transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.brand:hover .mk-tl { transform: translate(-1.6px, -1.6px); }
+.brand:hover .mk-br { transform: translate(1.6px, 1.6px); }
+.brand:hover .mk-crack { filter: drop-shadow(0 0 3px rgba(217, 255, 63, 0.9)); }
 .nav { display: flex; align-items: center; gap: 2px; }
 .nav a {
   color: var(--text2);
@@ -277,9 +306,9 @@ h1, h2, h3, p { margin: 0; }
   border-radius: 50%;
   display: inline-block;
 }
-.lg-high i { background: var(--high); box-shadow: 0 0 8px rgba(248, 113, 113, 0.8); }
-.lg-degraded i { background: var(--degraded); box-shadow: 0 0 8px rgba(251, 191, 36, 0.8); }
-.lg-uncertain i { background: var(--uncertain); box-shadow: 0 0 8px rgba(192, 132, 252, 0.8); }
+.lg-high i { background: var(--high); box-shadow: 0 0 8px rgba(255, 122, 107, 0.8); }
+.lg-degraded i { background: var(--degraded); box-shadow: 0 0 8px rgba(255, 209, 102, 0.8); }
+.lg-uncertain i { background: #57e389; box-shadow: 0 0 8px rgba(87, 227, 137, 0.8); }
 
 /* Side rail: progress + scene dots */
 .rail {

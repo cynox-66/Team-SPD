@@ -552,6 +552,7 @@ export const Cubes = ({
           wy[i] += sweepY * sweep * falloff * dt * 4;
         }
         glow[i] *= fade;
+        if (falloff > 0) glow[i] = Math.max(glow[i], Math.min(1, falloff * 1.1) * 0.8);
         for (let k = 0; k < rings.length; k++) {
           const ring = rings[k];
           const ox = cx - ring.x;

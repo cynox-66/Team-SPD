@@ -20,9 +20,18 @@ const inputs = [
   ['dist/web/index.html', 'app/index.html'],
 ];
 
-// Copy every image asset under site/assets/ (screenshots used by the marketing pages).
-for (const name of fs.existsSync(path.join(root, 'site/assets')) ? fs.readdirSync(path.join(root, 'site/assets')) : []) {
-  inputs.push([`site/assets/${name}`, `assets/${name}`]);
+// Copy every asset under site/assets/ recursively (screenshots, fonts, ...).
+function walk(dir) {
+  const out = [];
+  for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    const p = path.join(dir, name);
+    if (fs.statSync(p).isDirectory()) out.push(...walk(p));
+    else out.push(p);
+  }
+  return out;
+}
+for (const p of walk(path.join(root, 'site/assets'))) {
+  inputs.push([path.relative(root, p), path.join('assets', path.relative(path.join(root, 'site/assets'), p))]);
 }
 
 for (const [src] of inputs) {

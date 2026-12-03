@@ -26,10 +26,15 @@ function Header() {
       <div className="wrap">
         <a className="brand" href="/" aria-label="Faultline home">
           <svg viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="7" fill="#d5ff40" />
-            <path d="M8 22l6-12 4 8 6-8" stroke="#10140a" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <g className="mk-half mk-tl">
+              <path d="M8 2h16a6 6 0 0 1 6 6v4L2 20V8a6 6 0 0 1 6-6z" fill="#d9ff3f" />
+              <path className="mk-crack" d="M30 12L2 20" stroke="#10140a" strokeWidth="1.6" fill="none" />
+            </g>
+            <g className="mk-half mk-br">
+              <path d="M30 12L2 20v4a6 6 0 0 0 6 6h16a6 6 0 0 0 6-6V12z" fill="#24351a" />
+            </g>
           </svg>
-          Faultline
+          faultline
         </a>
         <nav className="nav" aria-label="Sections">
           <a href="#ways">Ways to use</a>
@@ -85,30 +90,45 @@ function Hero() {
     }
   }, [scene, playedScene]);
 
-  // Scroll-scrubbed cube grid: spread wide and calm at the top, tight and
-  // charged toward the final scene.
+  // Scroll-scrubbed cube grid, eased toward the scroll target so motion
+  // feels weighted instead of stepped.
+  const [smoothProgress, setSmoothProgress] = useState(0);
+  const smoothRef = useRef(0);
+  useEffect(() => {
+    let raf = 0;
+    const loop = (): void => {
+      smoothRef.current += (progress - smoothRef.current) * 0.14;
+      setSmooth(smoothRef.current);
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [progress]);
+
+  // Cubes charge up as you scroll; the lime comes from the cursor, not the
+  // scroll position — edges stay dark olive until the pointer sweeps them.
   const cubeProps = useMemo(() => {
-    const t = progress;
+    const t = smoothProgress;
     const charge = Math.min(1, Math.max(0, (t - 0.45) / 0.45));
     return {
       gridSize: 13,
-      gap: lerp(0.34, 0.14, t),
-      maxAngle: lerp(22, 62, t),
-      faceColor: '#15171a',
-      edgeColor: charge > 0.55 ? '#d5ff40' : '#5f6a4e',
-      faceOpacity: lerp(0.1, 0.2, charge),
+      gap: lerp(0.36, 0.16, t),
+      maxAngle: lerp(18, 55, t),
+      faceColor: '#101508',
+      edgeColor: '#46552c',
+      faceOpacity: lerp(0.1, 0.16, charge),
       shading: 0.9,
       edgeWidth: 1,
-      radius: lerp(2.8, 5, t),
-      speed: lerp(0.5, 1.6, t),
-      brush: 1,
-      perspective: lerp(0.2, 0.65, t),
+      radius: lerp(3, 5.2, t),
+      speed: lerp(0.45, 1.35, t),
+      brush: 1.2,
+      perspective: lerp(0.25, 0.6, t),
       autoAnimate: true,
       rippleOnClick: true,
-      rippleColor: '#d5ff40',
+      rippleColor: '#d9ff3f',
       intro: true,
     };
-  }, [progress]);
+  }, [smoothProgress]);
 
   return (
     <div className={`hero-track${flat ? ' flat' : ''}`} ref={trackRef}>
@@ -130,16 +150,16 @@ function Hero() {
           <div className="wrap">
             <div className="hero-scenes">
               <div className={`hero-scene${scene === 0 ? ' active' : ' behind'}`}>
-                <span className="kicker">Read-only change-risk maps</span>
+                <span className="kicker">Read-only change maps</span>
                 <h1 className="hero-title" style={{ marginTop: 22 }}>
-                  See what a change can break,{' '}
+                  Change one file.{' '}
                   <span className="metal">
                     <span className="metal-inner">
-                      <span className="metal-base" aria-hidden="true">before you make it.</span>
+                      <span className="metal-base" aria-hidden="true">See what moves.</span>
                       <MetallicPaint
-                        text="before you make it."
-                        fontFamily="'Instrument Serif', Georgia, serif"
-                        fontWeight="italic 400"
+                        text="See what moves."
+                        fontFamily="'Bricolage Grotesque', 'Geist', sans-serif"
+                        fontWeight={800}
                         color="#d9ff3f"
                         backgroundColor="transparent"
                         speed={0.35}
@@ -152,41 +172,34 @@ function Hero() {
                   </span>
                 </h1>
                 <p className="hero-sub">
-                  Faultline turns a dependency table or a JavaScript/TypeScript repo into a map you can click
-                  through. Pick a thing you plan to change and see who depends on it, and by which path.
+                  Paste a GitHub link or scan a folder. Faultline maps what depends on what and answers one
+                  question: what can break if I change this?
                 </p>
                 <div className="hero-ctas">
                   <a className="btn" href="/app/" onClick={() => sounds.click()}>Open Faultline</a>
                   <a className="btn alt" href="/setup" onClick={() => sounds.click()}>Run it on your machine</a>
                 </div>
                 <p className="hero-fine">Runs in your browser. Read-only. Your uploaded files stay on your machine.</p>
-                <div className="hero-legend">
-                  <span className="lg-high"><i />HIGH</span>
-                  <span className="lg-degraded"><i />DEGRADED</span>
-                  <span className="lg-uncertain"><i />UNCERTAIN</span>
-                </div>
               </div>
               <div className={`hero-scene${scene === 1 ? ' active' : ' behind'}`}>
                 <span className="kicker">How it reads</span>
                 <h2 className="hero-title" style={{ marginTop: 22 }}>Map every dependency.</h2>
                 <p className="hero-sub">
-                  A service table or a JS/TS codebase becomes a graph of what depends on what. It reads files
-                  and builds a map in memory. It never runs, installs or builds your code.
+                  Faultline reads your JS and TS files and draws who imports whom. Nothing installed, nothing
+                  run, nothing uploaded.
                 </p>
               </div>
               <div className={`hero-scene${scene === 2 ? ' active' : ' behind'}`}>
                 <span className="kicker">How it answers</span>
-                <h2 className="hero-title" style={{ marginTop: 22 }}>
-                  See the <em style={{ fontFamily: 'var(--serif)', fontStyle: 'italic', fontWeight: 400, color: 'var(--accent-h)' }}>blast radius.</em>
-                </h2>
+                <h2 className="hero-title" style={{ marginTop: 22 }}>One question, three plain answers.</h2>
                 <p className="hero-sub">
-                  Everything affected lights up: High, Degraded or Uncertain, each with the evidence behind it.
-                  It never calls anything safe.
+                  Will break, Check these, Not affected. Every answer lists the files or services behind it,
+                  in plain language.
                 </p>
                 <div className="hero-legend">
-                  <span className="lg-high"><i />HIGH</span>
-                  <span className="lg-degraded"><i />DEGRADED</span>
-                  <span className="lg-uncertain"><i />UNCERTAIN</span>
+                  <span className="lg-high"><i />WILL BREAK</span>
+                  <span className="lg-degraded"><i />CHECK THESE</span>
+                  <span className="lg-uncertain"><i />NOT AFFECTED</span>
                 </div>
               </div>
               <div className={`hero-scene${scene === 3 ? ' active' : ' behind'}`}>
@@ -213,32 +226,32 @@ function Hero() {
 const WAYS = [
   {
     n: '01',
-    title: 'Browser workbench',
-    tag: 'Available',
-    body: 'Open the app and explore the built-in PS-04 service map or a sample codebase, or load your own snapshot or codegraph.json. Files you load are checked in your browser and are not uploaded.',
+    title: 'Paste a public GitHub link',
+    tag: 'Hosted',
+    body: 'Drop a repo URL into the workbench and get a map of its JS/TS imports. Public repos only; a shared free cap keeps hosted scanning open to everyone.',
     cta: ['Open the workbench', '/app/'],
   },
   {
     n: '02',
-    title: 'Scan a public GitHub repo',
-    tag: 'Hosted demo',
-    body: 'In the workbench, open the Codebase map tab and paste a public github.com URL to get a code map of its JS/TS files. A shared cap on scan attempts keeps the hosted tier free; when it is spent, hosted scanning pauses instead of billing anyone.',
-    cta: ['Open the workbench', '/app/'],
-  },
-  {
-    n: '03',
     title: 'Scan a folder on your machine',
     tag: 'Available',
     body: 'One command scans your project and opens the map on 127.0.0.1. Nothing is installed into your project, nothing is uploaded.',
-    code: 'npx github:cynox-66/Team-SPD scan .',
+    code: 'npx github:cynox-66/faultline scan .',
     cta: ['Follow the setup', '/setup'],
+  },
+  {
+    n: '03',
+    title: 'Explore the built-in sample',
+    tag: 'Available',
+    body: 'Open the workbench and try a sample map first: pick a change, read the answer, see the why behind every line.',
+    cta: ['Open the workbench', '/app/'],
   },
   {
     n: '04',
     title: 'Use it from your AI tool',
     tag: 'Available',
-    body: 'Six read-only tools over MCP: three for the service map, three for a codebase scan. Works with Claude Code, Antigravity, Codex or any MCP client.',
-    code: 'npx github:cynox-66/Team-SPD serve',
+    body: 'Read-only tools over MCP for service and codebase maps. Works with Claude Code, Antigravity, Codex or any MCP client.',
+    code: 'npx github:cynox-66/faultline serve',
     cta: ['Follow the setup', '/setup'],
   },
 ];
@@ -251,7 +264,7 @@ function Sections() {
           <Reveal className="section-head">
             <span className="kicker">Ways to use</span>
             <h2>
-              Pick your <em>way in.</em>
+              Start where your <em>code lives.</em>
             </h2>
           </Reveal>
           <div className="ways">
@@ -279,36 +292,35 @@ function Sections() {
           <Reveal className="section-head">
             <span className="kicker">Two maps</span>
             <h2>
-              Two maps, <em>two different questions.</em>
+              Two maps, <em>one question.</em>
             </h2>
           </Reveal>
           <div className="cards2">
             <Reveal delay={0}>
               <div className="card">
-                <h3>Service map</h3>
-                <p className="q">What breaks when this service changes?</p>
+                <h3>Codebase map</h3>
+                <p className="q">What can break if I change this file?</p>
                 <p>
-                  Uses the supplied PS-04 table: 60 services, 107 dependencies, 36 practice changes. Pick a
-                  change and see which services sit downstream, labelled High, Degraded or Uncertain, with the
-                  strongest path and the weakest link.
+                  Paste a public GitHub link or scan a folder. Faultline reads the JS and TS imports and
+                  answers in three buckets: will break, check these, not affected — each with a one-line why.
                 </p>
                 <p>
-                  Labels show simulated risk exposure under stated rules. They are not outage predictions, and
-                  an empty result does not mean safe.
+                  It is a static import graph. It does not follow dynamic imports, bundler aliases or other
+                  languages, and says so in the coverage summary.
                 </p>
               </div>
             </Reveal>
             <Reveal delay={0.08}>
               <div className="card">
-                <h3>Codebase map</h3>
-                <p className="q">What breaks when this file changes?</p>
+                <h3>Service map</h3>
+                <p className="q">What can break if I change this service?</p>
                 <p>
-                  Reads JS and TS files and draws who imports whom. Pick a file and see everything that would
-                  be touched by changing it, walking the imports backwards.
+                  Explore the built-in sample system, or load your own dependency snapshot. Pick a change and
+                  see which services sit downstream, with the strongest path and the weakest link.
                 </p>
                 <p>
-                  It is a static import graph. It does not follow dynamic imports, bundler aliases or other
-                  languages, and says so in the coverage summary.
+                  Answers show simulated risk under stated rules. They are not outage predictions, and an
+                  empty result does not mean safe.
                 </p>
               </div>
             </Reveal>
@@ -324,15 +336,15 @@ function Sections() {
               See it <em>working.</em>
             </h2>
             <p>
-              The live workbench with the built-in PS-04 practice map: a proposed change to one service, its
-              20 affected services labelled by risk, and the evidence behind each label.
+              The live workbench on a real codebase: one file selected, everything it touches sorted into
+              will break, check these and not affected, with the reason on every row.
             </p>
           </Reveal>
           <Reveal>
             <a className="shotwrap" href="/app/">
               <img
-                src="/assets/app-service-map.png"
-                alt="The Faultline workbench showing the dependency map for a change to service S006, with affected services labelled Degraded or Uncertain and an evidence inspector."
+                src="/assets/app-code-map.png"
+                alt="The Faultline workbench showing the codebase map for a selected file, with affected files grouped by impact and the reason for each."
                 loading="lazy"
               />
             </a>
@@ -385,9 +397,9 @@ function Sections() {
                   <span className="metal-base" aria-hidden="true">before you break it.</span>
                   <MetallicPaint
                     text="before you break it."
-                    fontFamily="'Instrument Serif', Georgia, serif"
-                    fontWeight="italic 400"
-                    color="#e4ff7a"
+                    fontFamily="'Bricolage Grotesque', 'Geist', sans-serif"
+                    fontWeight={800}
+                    color="#d9ff3f"
                     backgroundColor="transparent"
                     speed={0.35}
                     dispersion={0.6}
@@ -409,14 +421,13 @@ function Sections() {
 
       <footer className="footer">
         <div className="wrap">
-          <span>Faultline by Team SPD. Read-only: it never executes scanned code, never runs npm install on it, and does not predict outages.</span>
+          <span>faultline. Read-only: it never executes scanned code, never runs npm install on it, and does not predict outages.</span>
           <nav aria-label="Footer">
             <a href="/">Home</a>
             <a href="/docs">Docs</a>
-            <a href="https://github.com/cynox-66/Team-SPD">GitHub</a>
-            <a href="https://www.npmjs.com/package/team-spd-faultline">npm</a>
-            <a href="/privacy">Privacy</a>
-            <a href="/security">Security</a>
+            <a href="https://github.com/cynox-66/faultline">GitHub</a>
+            <a href="https://github.com/cynox-66/faultline/blob/main/PRIVACY.md">Privacy</a>
+            <a href="https://github.com/cynox-66/faultline/blob/main/SECURITY.md">Security</a>
           </nav>
         </div>
       </footer>
