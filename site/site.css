@@ -273,3 +273,13 @@ body.landing .art-legend{margin:22px 0 0}
   body.landing .hero{align-items:flex-start;min-height:0;padding:84px 0 400px}
   body.landing .hero::after{background:linear-gradient(to bottom,rgba(5,6,7,.85) 0%,rgba(5,6,7,.55) 46%,transparent 62%),linear-gradient(to top,#050607 0%,transparent 14%)}
 }
+/* SaaS layer: pricing, docs, screenshots */
+.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:900px){.grid.three{grid-template-columns:minmax(0,1fr)}}
+.card.price ul{margin:0 0 16px;padding-left:20px;color:var(--text2);font-size:15px}
+.card.price li{margin-bottom:6px}
+.amount{font-size:26px;font-weight:800;color:var(--text)!important;margin:0 0 10px;letter-spacing:-.01em}
+.shot{display:block;width:100%;border:1px solid var(--border);border-radius:20px;box-shadow:0 0 0 1px rgba(213,255,64,.08),0 30px 80px -40px rgba(213,255,64,.3)}
+#waitlist input{margin-bottom:8px}
+#waitlist .hint.ok{color:var(--ok-text)}
+#waitlist .hint.err{color:var(--warn-text)}
