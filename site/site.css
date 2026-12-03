@@ -283,3 +283,12 @@ body.landing .art-legend{margin:22px 0 0}
 #waitlist input{margin-bottom:8px}
 #waitlist .hint.ok{color:var(--ok-text)}
 #waitlist .hint.err{color:var(--warn-text)}
+/* Pin-inspired hero layer: serif italic accent, side rail, scroll hint */
+.hero{position:relative;overflow:hidden}
+.hero h1 em{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:500;color:var(--accent);letter-spacing:-.01em}
+.hero h1{max-width:16ch}
+.siderail{position:absolute;left:22px;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.34em;text-transform:uppercase;color:var(--muted);z-index:1}
+.scrolldown{position:absolute;right:30px;bottom:20px;display:flex;align-items:center;gap:10px;font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.24em;text-transform:uppercase;color:var(--muted);z-index:1}
+.scrolldown::after{content:"";width:1px;height:38px;background:linear-gradient(var(--accent),transparent)}
+@media(max-width:760px){.siderail,.scrolldown{display:none}}
+h1 em.serif,p em.serif{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:500;color:var(--accent)}
