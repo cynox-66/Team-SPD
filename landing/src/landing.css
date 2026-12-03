@@ -235,18 +235,17 @@ h1, h2, h3, p { margin: 0; }
   font-style: italic;
   font-weight: 400;
   letter-spacing: -0.01em;
-  height: 1.18em;
+}
+.hero-title .metal .metal-inner {
+  position: relative;
+  display: inline-block;
 }
 .hero-title .metal .metal-base {
-  position: absolute;
-  inset: 0;
-  color: rgba(228, 255, 122, 0.55);
+  color: rgba(228, 255, 122, 0.85);
   white-space: nowrap;
-  transition: opacity 0.3s ease;
 }
-/* Once the WebGL paint is live, hide the dim fallback copy so only the
-   metallic text shows (no ghosted double render). */
-.hero-title .metal:has(.metallic-paint[data-mp-active="true"]) .metal-base { opacity: 0; }
+/* The base stays in flow so the metallic canvas shrink-wraps the exact text
+   box; the canvas blends on top (screen) and adds the moving sheen. */
 .hero-title .metal canvas { display: block; }
 .hero-sub {
   margin-top: 20px;

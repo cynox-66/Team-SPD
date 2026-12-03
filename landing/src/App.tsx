@@ -134,18 +134,21 @@ function Hero() {
                 <h1 className="hero-title" style={{ marginTop: 22 }}>
                   See what a change can break,{' '}
                   <span className="metal">
-                    <span className="metal-base" aria-hidden="true">before you make it.</span>
-                    <MetallicPaint
-                      text="before you make it."
-                      fontFamily="'Instrument Serif', Georgia, serif"
-                      fontWeight={400}
-                      color="#e4ff7a"
-                      backgroundColor="transparent"
-                      speed={0.35}
-                      dispersion={0.6}
-                      mouseTilt
-                      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', mixBlendMode: 'screen' }}
-                    />
+                    <span className="metal-inner">
+                      <span className="metal-base" aria-hidden="true">before you make it.</span>
+                      <MetallicPaint
+                        text="before you make it."
+                        fontFamily="'Instrument Serif', Georgia, serif"
+                        fontWeight="italic 400"
+                        color="#e4ff7a"
+                        backgroundColor="transparent"
+                        speed={0.35}
+                        dispersion={0.6}
+                        scale={1}
+                        mouseTilt
+                        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', mixBlendMode: 'screen' }}
+                      />
+                    </span>
                   </span>
                 </h1>
                 <p className="hero-sub">
