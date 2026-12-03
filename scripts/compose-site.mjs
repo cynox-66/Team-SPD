@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Builds the static output for the hosted site into public/:
-//   /            site/index.html     /setup  site/setup.html
+//   /            dist/landing/index.html (React landing, scripts/build-landing.mjs via vite)
+//   /setup       site/setup.html
 //   /pricing     site/pricing.html   /docs   site/docs.html
 //   /assets/*    site/assets/*       /app/   dist/web/index.html (the workbench, unchanged)
 // Run after `npm run build:web`. Fails loudly if an input is missing.
@@ -10,7 +11,7 @@ import path from 'node:path';
 const root = process.cwd();
 const out = path.join(root, 'public');
 const inputs = [
-  ['site/index.html', 'index.html'],
+  ['dist/landing/index.html', 'index.html'],
   ['site/setup.html', 'setup.html'],
   ['site/pricing.html', 'pricing.html'],
   ['site/docs.html', 'docs.html'],
