@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Builds the static output for the hosted site into public/:
 //   /            site/index.html     /setup  site/setup.html
-//   /site.css, /site.js              /app/   dist/web/index.html (the workbench, unchanged)
+//   /pricing     site/pricing.html   /docs   site/docs.html
+//   /assets/*    site/assets/*       /app/   dist/web/index.html (the workbench, unchanged)
 // Run after `npm run build:web`. Fails loudly if an input is missing.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,10 +12,17 @@ const out = path.join(root, 'public');
 const inputs = [
   ['site/index.html', 'index.html'],
   ['site/setup.html', 'setup.html'],
+  ['site/pricing.html', 'pricing.html'],
+  ['site/docs.html', 'docs.html'],
   ['site/site.css', 'site.css'],
   ['site/site.js', 'site.js'],
   ['dist/web/index.html', 'app/index.html'],
 ];
+
+// Copy every image asset under site/assets/ (screenshots used by the marketing pages).
+for (const name of fs.existsSync(path.join(root, 'site/assets')) ? fs.readdirSync(path.join(root, 'site/assets')) : []) {
+  inputs.push([`site/assets/${name}`, `assets/${name}`]);
+}
 
 for (const [src] of inputs) {
   if (!fs.existsSync(path.join(root, src))) {
