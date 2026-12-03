@@ -140,7 +140,7 @@ function Hero() {
                         text="before you make it."
                         fontFamily="'Instrument Serif', Georgia, serif"
                         fontWeight="italic 400"
-                        color="#e4ff7a"
+                        color="#d9ff3f"
                         backgroundColor="transparent"
                         speed={0.35}
                         dispersion={0.6}
@@ -379,7 +379,24 @@ function Sections() {
         <div className="wrap">
           <Reveal>
             <h2>
-              Map it <em>before you break it.</em>
+              Map it{" "}
+              <span className="metal">
+                <span className="metal-inner">
+                  <span className="metal-base" aria-hidden="true">before you break it.</span>
+                  <MetallicPaint
+                    text="before you break it."
+                    fontFamily="'Instrument Serif', Georgia, serif"
+                    fontWeight="italic 400"
+                    color="#e4ff7a"
+                    backgroundColor="transparent"
+                    speed={0.35}
+                    dispersion={0.6}
+                    scale={1}
+                    mouseTilt={false}
+                    style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+                  />
+                </span>
+              </span>
             </h2>
             <p>Free while it is built in the open. No account, no cookies, no analytics.</p>
             <div className="hero-ctas">
