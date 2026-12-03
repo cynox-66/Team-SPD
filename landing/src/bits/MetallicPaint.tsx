@@ -1010,12 +1010,16 @@ export default function MetallicPaint({
     };
     engineRef.current = engine;
 
+    container.dataset.mpActive = 'true';
     resize();
     draw();
     if (state.ready) wake();
     else state.raf = requestAnimationFrame(poll);
 
-    return dispose;
+    return () => {
+      delete container.dataset.mpActive;
+      dispose();
+    };
   }, []);
 
   useEffect(() => {

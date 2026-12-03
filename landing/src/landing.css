@@ -163,7 +163,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .hero-cubes {
   position: absolute;
-  inset: 0;
+  inset: -38% -8%;
   z-index: 0;
 }
 .hero-cubes canvas { display: block; }
@@ -242,7 +242,11 @@ h1, h2, h3, p { margin: 0; }
   inset: 0;
   color: rgba(228, 255, 122, 0.55);
   white-space: nowrap;
+  transition: opacity 0.3s ease;
 }
+/* Once the WebGL paint is live, hide the dim fallback copy so only the
+   metallic text shows (no ghosted double render). */
+.hero-title .metal:has(.metallic-paint[data-mp-active="true"]) .metal-base { opacity: 0; }
 .hero-title .metal canvas { display: block; }
 .hero-sub {
   margin-top: 20px;
@@ -469,8 +473,7 @@ h1, h2, h3, p { margin: 0; }
   .cards2, .dodont { grid-template-columns: 1fr; }
   .way { grid-template-columns: 48px 1fr; }
   .way .btn { grid-column: 2; justify-self: start; }
-  .rail { left: 12px; }
-  .rail-label { display: none; }
+  .rail { display: none; }
   .nav a:not(.btn) { display: none; }
   .section { padding: 76px 0 30px; }
   .hero-scenes { min-height: 400px; }
